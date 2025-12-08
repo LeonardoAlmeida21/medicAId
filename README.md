@@ -1,4 +1,4 @@
-# medicAId 🩺 | AI-Powered Orthopedic Triage System
+# medicAId 🩺 | AI-Powered Triage System
 
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![LangChain](https://img.shields.io/badge/LangChain-0.1-green)
