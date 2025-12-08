@@ -3,22 +3,15 @@ from typing import TypedDict, Annotated, Union
 from langgraph.graph import StateGraph, END
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_google_genai import ChatGoogleGenerativeAI
-import os
-from dotenv import load_dotenv
 from src.agents.router import route_query
 from src.agents.specialists import generate_diagnosis
 from src.tools.db_manager import log_interaction
+from src.tools.llm_factory import get_llm
 
-
-load_dotenv()
-api_key = os.getenv("GOOGLE_API_KEY")
 
 supported_intends = ["KNEE"]
 
-fallback_llm =  ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite",
-                                       temperature=0.2, 
-                                       google_api_key = api_key)
+fallback_llm = get_llm(temperature=0.3, json_mode=False)
 
 class AgentState(TypedDict):
     user_id : str #user id 

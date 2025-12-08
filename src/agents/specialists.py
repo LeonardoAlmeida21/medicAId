@@ -1,7 +1,5 @@
 import os
 from re import A
-from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
@@ -16,14 +14,9 @@ except ImportError:
     sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
     from src.tools.rag import retrieve_context
 
+from src.tools.llm_factory import get_llm
 
-load_dotenv()
-api_key = os.getenv("GOOGLE_API_KEY")
-
-llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", 
-                             temperature = 0.3, 
-                             google_api_key = api_key)
-
+llm = get_llm(temperature=0.3, json_mode=False)
 
 specialist_system_prompt = """
 You are Dr. medicAId, a virtual medical assistant for an health company.

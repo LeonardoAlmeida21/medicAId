@@ -1,14 +1,8 @@
-import os
-from dotenv import load_dotenv
-from langchain_google_genai import ChatGoogleGenerativeAI
+from src.tools.llm_factory import get_llm
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
 
-load_dotenv()
-os.environ["GOOGLE_API_KEY"] = os.getenv("GOOGLE_API_KEY")
-
-llm = ChatGoogleGenerativeAI(model = "gemini-2.5-flash-lite", temperature = 0)
-# temp= 0 since precision > criativity in this case 
+llm = get_llm(temperature=0, json_mode=True)
 
 # more categories have to be introduced in prompt
 router_system_prompt = """
