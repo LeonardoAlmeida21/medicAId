@@ -3,6 +3,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
 ![LangChain](https://img.shields.io/badge/LangChain-0.1-green)
 ![LangGraph](https://img.shields.io/badge/LangGraph-Stateful-orange)
+![Ollama](https://img.shields.io/badge/Ollama-Local_AI-black)
 ![Streamlit](https://img.shields.io/badge/Streamlit-UI-red)
 
 ---
@@ -29,7 +30,7 @@ graph TD
 
 ### Key Components:
 
-1.  **Router Agent:** Uses `Gemini-2.5-Flash-lite` to classify user intent (`KNEE`, `UNSUPPORTED`) and detect the language.
+1.  **Router Agent:** Uses a **Hybrid Engine** (switching between `Gemini-2.5-Flash-lite` and `Llama 3.1`) to classify user intent (`KNEE`, `UNSUPPORTED`) and detect the language.
 2.  **Specialist Agent:** A grounded agent that retrieves verified clinical protocols (NHS/Mayo Clinic data) from **ChromaDB** before generating advice. It strictly follows the "No Diagnosis" safety rule.
 3.  **Fallback Node:** Handles unsupported topics or greetings dynamically in the user's detected language.
 4.  **Audit Layer:** A **SQLite** database records every interaction (User ID, Query, Response, Timestamp) for clinical auditing and history tracking.
@@ -37,7 +38,7 @@ graph TD
 -----
 
 ## Key Features
-
+  * **Hybrid AI Engine:** Switch between **Google Gemini** (Cloud) for speed or **Llama 3** (Local via Ollama).
   * **Clinical Grounding:** Responses are strictly based on ingested medical protocols (RAG), minimizing hallucinations.
   * **Context Awareness:** The system retains conversation history during the session for natural follow-up questions.
   * **Persistence:** Patient interactions are saved to disk (`ortho.db`), allowing history review across sessions.
@@ -56,7 +57,7 @@ graph TD
 
 ### Phase 2: Engineering & Infrastructure 
 *Focus on robustness and deployment.*
-- [ ] **Local LLM Integration:** Refactor `specialist.py` to support local LLM for fully offline, privacy-first inference.
+- [X] **Local LLM Integration:** Refactor `specialists.py` to support local LLM for fully offline, privacy-first inference.
 - [ ] **Dockerization:** Create a `Dockerfile` and `docker-compose.yml` to bundle the Streamlit app and ChromaDB.
 - [ ] **Authentication:** Replace the current ID simulation with OAuth2 (Google/Auth0).
 
@@ -95,13 +96,32 @@ pip install -r requirements.txt
 
 ### 4\. Configure Environment
 
-Create a `.env` file in the root directory:
+Create a `.env` file in the root directory. You can choose your AI 
+provider:
+
+**Option A: Cloud (Google Gemini)**
+*Recommended if you have the availability.*
 
 ```text
+# AI CONFIGURATION
+AI_PROVIDER=GEMINI
 GOOGLE_API_KEY=your_gemini_api_key_here
 ```
 
------
+**Option B: Local (Ollama)**
+*Offline use.*
+
+1.  Install [Ollama](https://ollama.com).
+2.  Download the model by running this in your terminal:
+    ```bash
+    ollama run llama3.1
+    ```
+3.  Set your `.env` configuration:
+    ```text
+    # AI CONFIGURATION
+    AI_PROVIDER=OLLAMA
+    # No API key needed for local mode
+    ```
 
 ## How to Run
 
