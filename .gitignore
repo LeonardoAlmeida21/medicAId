@@ -13,11 +13,6 @@
 !src/
 !src/**
 
-#Tools Folder
-
-!tools/
-!tools/llm_factory.py 
-
 
 # Utils Folder (shows how I built the knowledge base)
 
