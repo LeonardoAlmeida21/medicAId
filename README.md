@@ -167,6 +167,7 @@ medicAId/
 │   │   └── specialist.py   # RAG-based medical advisor
 │   ├── tools/
 │   │   ├── rag.py          # Vector retrieval tool
+        ├── llm_specialist.py  
 │   │   └── db_manager.py   # SQL persistence tool
 │   └── graph.py            # LangGraph State Machine
 ├── app.py                  # Streamlit Frontend
