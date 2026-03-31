@@ -69,31 +69,33 @@ The FINAL output must strictly follow this header structure:
 RAW SOURCE INFORMATION:
 """
 
-llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.0)
-loader = WebBaseLoader(urls)
-raw_docs = loader.load()
+def build_knowledge():
+    llm = ChatGoogleGenerativeAI(model="gemini-2.5-flash", temperature=0.0)
+    loader = WebBaseLoader(urls)
+    raw_docs = loader.load()
 
-processed_docs_content = []
+    processed_docs_content = []
 
-for i, doc in enumerate(raw_docs):
-    print(f"  > Processing source {i+1}/{len(raw_docs)}: {doc.metadata.get('source', 'Unknown')}...")
-    full_input = EXTRACTION_PROMPT + "\n\n" + doc.page_content
-    llm_output = llm.invoke(full_input)
-    processed_docs_content.append(llm_output.content)
+    for i, doc in enumerate(raw_docs):
+        print(f"  > Processing source {i+1}/{len(raw_docs)}: {doc.metadata.get('source', 'Unknown')}...")
+        full_input = EXTRACTION_PROMPT + "\n\n" + doc.page_content
+        llm_output = llm.invoke(full_input)
+        processed_docs_content.append(llm_output.content)
 
-combined_initial_text = "\n\n".join(processed_docs_content)
-final_consolidation_input = CONSOLIDATION_PROMPT + "\n\n" + combined_initial_text
+    combined_initial_text = "\n\n".join(processed_docs_content)
+    final_consolidation_input = CONSOLIDATION_PROMPT + "\n\n" + combined_initial_text
+
+    final_output = llm.invoke(final_consolidation_input)
+    final_markdown = final_output.content
+
+    output_path = os.path.join(OUTPUT_DIR, OUTPUT_FILENAME)
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
+
+    with open(output_path, "w", encoding="utf-8") as f:
+        f.write(final_markdown)
+
+    print(f"\nSuccess! Unified knowledge base created at: {output_path}")
 
 
-final_output = llm.invoke(final_consolidation_input)
-final_markdown = final_output.content
-
-
-output_path = os.path.join(OUTPUT_DIR, OUTPUT_FILENAME)
-os.makedirs(OUTPUT_DIR, exist_ok=True)
-
-
-with open(output_path, "w", encoding="utf-8") as f:
-    f.write(final_markdown)
-
-print(f"\nSuccess! Unified knowledge base created at: {output_path}")
+if __name__ == "__main__":
+    build_knowledge()

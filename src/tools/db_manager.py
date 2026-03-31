@@ -1,6 +1,9 @@
 import sqlite3
 import os
+import logging
 from datetime import datetime
+
+logger = logging.getLogger(__name__)
 
 db_folder = "data"
 db_name = "triage.db"
@@ -27,8 +30,11 @@ def init_db():
 
     conn.commit()
     conn.close()
-    print (f'Database created and initialized at {db_path}')
-    
+    logger.info(f'Database initialized at {db_path}')
+
+# Auto-initialize the database when the module is imported
+init_db()
+
 def log_interaction(user_id: str, query: str, intent:str , response:str):
     try:
         conn = sqlite3.connect(db_path)

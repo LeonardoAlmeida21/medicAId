@@ -1,4 +1,4 @@
-import operator
+import logging
 from typing import TypedDict, Annotated, Union
 from langgraph.graph import StateGraph, END
 from langchain_core.prompts import ChatPromptTemplate
@@ -7,6 +7,8 @@ from src.agents.router import route_query
 from src.agents.specialists import generate_diagnosis
 from src.tools.db_manager import log_interaction
 from src.tools.llm_factory import get_llm
+
+logger = logging.getLogger(__name__)
 
 
 supported_intends = ["KNEE"]
@@ -26,7 +28,7 @@ class AgentState(TypedDict):
 def router_node(state: AgentState):
     
     result = route_query(state['user_query'])
-    print(f"Debug Result: {result}")
+    logger.debug(f"Router result: {result}")
 
     #update router with its findings
     return{
@@ -36,8 +38,8 @@ def router_node(state: AgentState):
 
 def specialist_node(state: AgentState):
     chat_history = state.get("chat_history", [])
-    response = generate_diagnosis(state["user_query"], state["language"])
-    user_id = state.get ("user_id", "guest")
+    response = generate_diagnosis(state["user_query"], state["language"], chat_history=chat_history)
+    user_id = state.get("user_id", "guest")
     log_interaction(user_id, state["user_query"], state["classification"], response)
     return {"final_response": response}
 

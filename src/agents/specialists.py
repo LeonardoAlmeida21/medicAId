@@ -1,7 +1,9 @@
 import os
-from re import A
+import logging
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+
+logger = logging.getLogger(__name__)
 
 # Import the memory tool created earlier
 # Note: 'src.tools.rag' assumes you run the script from the project root via 'python -m ...'
@@ -66,7 +68,7 @@ def generate_diagnosis (user_query: str, language: str, chat_history: list =[]):
     chain = prompt | llm | StrOutputParser()
 
     try:
-        print("medicAId is thinking ... ")
+        logger.debug("medicAId is thinking...")
         response = chain.invoke({
             "query": user_query,
             "context": context_text,
