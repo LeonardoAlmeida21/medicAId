@@ -1,6 +1,9 @@
+import logging
 from src.tools.llm_factory import get_llm
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import JsonOutputParser
+
+logger = logging.getLogger(__name__)
 
 llm = get_llm(temperature=0, json_mode=True)
 
@@ -49,9 +52,9 @@ def route_query(user_query: str):
     try: 
         result = chain.invoke({"query": user_query})
         return result
-    except Exception as e: 
-        print(f"router error: {e}")
-        return {"classification": "unsupported", "language": "EN" }
+    except Exception as e:
+        logger.error(f"Router error: {e}")
+        return {"classification": "unsupported", "language": "EN"}
     
 #test 
 if __name__ == "__main__":

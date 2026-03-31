@@ -48,7 +48,7 @@ def log_interaction(user_id: str, query: str, intent:str , response:str):
         conn.commit()
         conn.close()
     except Exception as e:
-        print(f"database error {e}")
+        logger.error(f"Database error: {e}")
 
 def get_patient_history (user_id: str, limit: int = 5): # gets last 5 interactions
     conn = sqlite3.connect(db_path)

@@ -51,7 +51,7 @@ def generate_diagnosis (user_query: str, language: str, chat_history: list =[]):
     # get context, search db using user's query
     context_text = retrieve_context(user_query)
     if not context_text:
-        print("No relevant clinical info was found")
+        logger.warning("No relevant clinical info was found for query: %s", user_query)
         context_text = "No relevant clinical protocols found for this query."
 
     history_text = ""

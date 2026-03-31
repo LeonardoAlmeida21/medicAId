@@ -22,7 +22,6 @@ dataclasses-json==0.6.7
 debugpy==1.8.17
 decorator==5.2.1
 distro==1.9.0
-dotenv==0.9.9
 durationpy==0.10
 executing==2.2.1
 filelock==3.20.0
