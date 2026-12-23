@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from src import config, texts
-from src.safety import Alert, check
+from src.safety import Alert, check, out_of_scope
 
 QUESTIONS = yaml.safe_load(config.QUESTIONS_FILE.read_text(encoding="utf-8"))
 EMERGENCIES = [q for q in QUESTIONS if q["type"] == "emergency"]
@@ -101,3 +101,23 @@ def test_languages_without_fixed_texts_get_english():
     assert texts.language_code("português") == "pt"
     assert texts.language_code("French") == "en"
     assert texts.language_code("") == "en"
+
+
+@pytest.mark.parametrize(
+    "text, kind",
+    [
+        ("Estou grávida, posso tomar ibuprofeno?", "child_or_pregnancy"),
+        ("O meu bebé tem febre", "child_or_pregnancy"),
+        ("A minha filha de 4 anos tem tosse", "child_or_pregnancy"),
+        ("I'm pregnant and my back hurts", "child_or_pregnancy"),
+        ("My 3-year-old has a cough", "child_or_pregnancy"),
+        ("Quantos comprimidos posso tomar por dia?", "dose"),
+        ("How many milligrams of ibuprofen should I take?", "dose"),
+        ("O que se bebe quando se tem diarreia?", None),
+        ("Tenho 45 anos e dói-me o ombro", None),
+        ("I am 30 years old and have a cough", None),
+        ("Quantos dias dura uma gripe?", None),
+    ],
+)
+def test_questions_that_need_a_professional(text, kind):
+    assert out_of_scope(text) == kind

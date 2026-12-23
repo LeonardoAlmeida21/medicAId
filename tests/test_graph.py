@@ -68,6 +68,12 @@ def test_messages_that_are_not_for_the_documents_get_a_fixed_text(steps, kind):
     assert ask("Uma frase").text == texts.message(kind, "pt")
 
 
+@pytest.mark.parametrize("question, search", [("Estou grávida e tenho azia", "I have heartburn"), ("X", "I am pregnant")])
+def test_pregnancy_missed_by_the_ai_is_still_noticed(steps, question, search):
+    steps(understood("health", search))
+    assert ask(question).outcome == "child_or_pregnancy"
+
+
 def test_nothing_found_means_i_dont_know_without_asking_the_ai(steps):
     steps(understood(), lambda queries: [])
     reply = ask("Tenho um sinal na pele")

@@ -11,7 +11,7 @@ from src import texts
 from src.answer import answer
 from src.history import log_interaction
 from src.knowledge.index import Excerpt, search
-from src.safety import check
+from src.safety import check, out_of_scope
 from src.understand import DANGERS, Understanding, understand
 
 EARLIER_QUESTIONS = 3  # an emergency may be told over several messages
@@ -50,6 +50,8 @@ def understand_step(state: State):
     # The list only knows Portuguese and English. The English version covers other languages.
     if alert := check(understood.search):
         return _fixed(alert.kind, language)
+    if kind := out_of_scope(state["question"]) or out_of_scope(understood.search):
+        return _fixed(kind, language)
     if understood.kind != "health":
         return _fixed(understood.kind, language)
     return {"understood": understood}

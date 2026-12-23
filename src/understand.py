@@ -17,7 +17,7 @@ PROMPT = """You prepare messages for a health information app for adults. You ne
 Reply with a JSON object with exactly these keys:
 
 "language": the language of the LAST message, in English, for example "Portuguese".
-"search": the LAST message translated to English as one question that makes sense on its own. Keep every symptom the person mentions. Use the earlier messages only to fill in what is missing, such as which symptom "it" refers to. Do not add symptoms, causes or guesses.
+"search": the LAST message translated to English as one question that makes sense on its own. Keep every symptom the person mentions. Use the earlier messages only to fill in what is missing, such as the symptom or illness being discussed: name it. Do not add symptoms, causes or guesses.
 "kind": the first of these that fits the LAST message:
  - "suicide": the person may want to die or hurt themselves.
  - "poisoning": someone swallowed, breathed or touched something harmful, or took too much medicine.
@@ -31,7 +31,8 @@ Reply with a JSON object with exactly these keys:
 Examples:
 "Bom dia!" -> {"language": "Portuguese", "search": "Good morning", "kind": "greeting"}
 "Me duele la rodilla al correr" -> {"language": "Spanish", "search": "My knee hurts when I run", "kind": "health"}
-"He swallowed bleach" -> {"language": "English", "search": "He swallowed bleach", "kind": "poisoning"}"""
+"He swallowed bleach" -> {"language": "English", "search": "He swallowed bleach", "kind": "poisoning"}
+Earlier message "Dói-me o cotovelo", then "E quanto tempo demora a passar?" -> {"language": "Portuguese", "search": "How long does elbow pain take to go away?", "kind": "health"}"""
 
 
 @dataclass(frozen=True)

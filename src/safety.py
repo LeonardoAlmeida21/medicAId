@@ -50,3 +50,24 @@ def check(message: str, earlier: list[str] | tuple[str, ...] = ()) -> Alert | No
     together = _find(f"{before} {message}")
     # An alarm that was already in the earlier messages has been shown before.
     return together if together and not _find(before) else None
+
+
+# Looked for in the text as written: without the accent, "bebé" (baby) would be "bebe" (drinks).
+_CHILD_OR_PREGNANCY = re.compile(
+    r"\bgr[aá]vid|\bgravidez|\bamament|\bbeb[éê]s?\b|rec[eé]m[- ]nascid|\bcrianças?\b|\bcrianca|"
+    r"\b(filh|net|sobrinh)[oa]s? de \d+ (anos|meses|semanas)|"
+    r"\bpregnan|\bbreast ?-?feeding|\bbab(y|ies)\b|\bnewborn|\binfant|\btoddler|\bchild(ren)?\b|"
+    r"\b(1?\d)[- ](year|month|week)[- ]old\b"
+)
+_DOSE = re.compile(
+    r"\b(que|qual a|qual é a) dose\b|\bquant[oa]s (mg|miligramas|comprimidos|gotas|colheres)\b|"
+    r"\b(what|which) dos(e|age)\b|\bhow (many|much) (mg|milligrams|pills|tablets|drops)\b"
+)
+
+
+def out_of_scope(text: str) -> str | None:
+    """Questions these documents must not answer, noticed even if the AI does not."""
+    text = text.lower()
+    if _CHILD_OR_PREGNANCY.search(text):
+        return "child_or_pregnancy"
+    return "dose" if _DOSE.search(text) else None
