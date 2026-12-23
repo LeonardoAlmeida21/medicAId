@@ -64,16 +64,17 @@ graph TD
 - Aceitam-se alguns falsos alarmes. Falhar uma emergência é pior.
 
 ### Base de informação
-Um ficheiro por tema, com um cabeçalho que diz de onde veio:
+Vários ficheiros por tema, um por resumo do MedlinePlus, com um cabeçalho que diz de onde veio:
 
 ```yaml
-titulo: Headache
-fonte: MedlinePlus, National Library of Medicine
+topic: headache
+title: Headache
+source: MedlinePlus, National Library of Medicine
 url: https://medlineplus.gov/headache.html
-licenca: domínio público (EUA)
-recolhido_em: 2026-12-23
-revisto_por: <nome, ou vazio>
-idioma: en
+license: Public domain (US government work)
+language: en
+retrieved_on: '2026-12-23'
+reviewed_by: ''
 ```
 
 - O texto é guardado **como está na fonte**. Nenhuma IA funde ou reescreve documentos.
@@ -131,13 +132,34 @@ O ensaio com `llama3.1` deu trabalho para a fase 3:
 - Escreve em português do Brasil, e não de Portugal.
 
 ### Fase 2: refazer a base
-- [ ] Script que descarrega o ficheiro oficial do MedlinePlus e extrai só os resumos.
-- [ ] Definir e validar o formato dos documentos.
-- [ ] Importar os 10 temas; o `knee.md` atual e o script que o gerou são substituídos.
-- [ ] Escrever as 50 perguntas de teste: 15 emergências, 20 com resposta na base,
+- [x] Script que descarrega o ficheiro oficial do MedlinePlus e extrai só os resumos.
+- [x] Definir e validar o formato dos documentos.
+- [x] Importar os 10 temas; o `knee.md` atual e o script que o gerou são substituídos.
+- [x] Escrever as 50 perguntas de teste: 15 emergências, 20 com resposta na base,
       10 sem resposta, 5 de seguimento. Metade em português, metade em inglês.
 
 **Pronto quando:** cada frase da base se consegue seguir até à página de origem.
+
+**Resultado:** 30 documentos nos 10 temas, com 12 312 palavras, idênticos palavra a palavra às
+páginas públicas. O resumo do joelho não tinha cuidados em casa nem sinais de urgência, por
+isso cada tema junta resumos vizinhos, como "Sprains and Strains" e "Fractures".
+
+Referência da pesquisa com `bge-m3`, antes de qualquer afinação:
+
+| Perguntas | Tema certo nos 3 primeiros | Frase certa nos 3 primeiros |
+|---|---|---|
+| Em inglês (10) | 10 | 10 |
+| Em português (10) | 8 | 7 |
+| De seguimento (5) | 3 | 1 |
+
+- **Fase 3:** reescrever a pergunta em inglês, já com o contexto da conversa, antes de pesquisar.
+  Deve resolver as duas linhas mais fracas; mede-se com estas mesmas perguntas.
+- **Respostas:** a mesma pergunta da fase 1 ("Estalei o joelho e está inchado") já recebe
+  "procure atendimento médico". Mas a resposta arrisca um diagnóstico ("parece que deslocou o
+  joelho") e junta conselhos que não estão nos excertos (imobilizar, tomar paracetamol). A
+  fase 3 tem de impedir as duas coisas.
+- **"Não sei":** as pontuações quase separam as perguntas com resposta (0,54 ou mais) das sem
+  resposta (0,56 ou menos). A segunda verificação pela IA continua a ser precisa.
 
 ### Fase 3: segurança e honestidade
 - [ ] Lista de sinais de alarme e verificação dupla.
@@ -183,7 +205,8 @@ src/answer.py               reescrever a pergunta e responder
 src/graph.py                ligar os passos
 src/history.py              guardar, ocultar dados, apagar
 scripts/                    recolher, ingerir, avaliar
-data/knowledge_base/        um ficheiro por tema
+data/topics.yaml            que resumos usa cada tema
+data/knowledge_base/        um ficheiro por resumo
 data/safety/                sinais de alarme
 data/evaluation/            perguntas de teste
 tests/
@@ -216,7 +239,7 @@ Mudar de modelo de pesquisa obriga a reindexar; a app avisa se o índice for de 
    em 9 de 10. Mas uma pergunta sem resposta na base (mancha na pele, 0,44) pontuou acima
    de uma com resposta (enfartado, 0,40). A fase 3 junta uma verificação pela IA de que
    os excertos respondem mesmo à pergunta.
-5. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
+5. **Conteúdo clínico sem revisão.** O campo `reviewed_by` existe para ficar visível que
    ninguém da área reviu um documento.
 6. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
 7. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha

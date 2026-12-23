@@ -11,12 +11,15 @@ relying on what an AI model happens to remember.
 ## What works today
 
 - Answers questions about **knee problems**, in the language you write in.
+- Uses 30 [MedlinePlus](https://medlineplus.gov) summaries on 10 topics, copied word for word and
+  each linked to its original page.
 - Runs with **Google Gemini** (cloud) or **Ollama** (on your computer, without a key).
 - Keeps the conversation history on your computer.
 
 **Known limits**, all covered by the [plan](docs/superpowers/specs/2026-12-23-base-unica-design.md) (in Portuguese):
 
-- Only the knee is covered, and the document does not say where each sentence came from.
+- The documents cover 10 topics, but the app only answers about the knee until it can
+  recognise emergencies.
 - Emergencies are left to the AI to notice. There is no separate check yet.
 - It does not always follow the conversation ("it still hurts").
 - There is no login: anyone who types a patient ID sees that history. Do not enter real data.
@@ -61,6 +64,19 @@ Start the app:
 streamlit run app.py
 ```
 
+## Change what it knows
+
+[`data/topics.yaml`](data/topics.yaml) lists the topics. Add the exact English title of any
+[MedlinePlus health topic](https://medlineplus.gov/all_healthtopics.html), then run:
+
+```bash
+python -m scripts.collect
+python -m scripts.ingest
+```
+
+If a health professional checks a document, write their name in its `reviewed_by` line. It is
+cleared automatically when MedlinePlus changes the text.
+
 ## How it works
 
 ```mermaid
@@ -77,8 +93,9 @@ graph TD
 |---|---|
 | `app.py` | The interface |
 | `src/` | Settings, AI models, search and conversation flow |
-| `scripts/` | Preparing the documents |
-| `data/knowledge_base/` | The medical documents |
+| `scripts/` | Downloading and preparing the documents |
+| `data/knowledge_base/` | The medical documents, with their origin |
+| `data/evaluation/` | 50 questions used to measure quality |
 | `tests/` | Automatic tests |
 
 ## Tests
@@ -93,7 +110,10 @@ python -m pytest
 ## Roadmap
 
 1. ✅ A working foundation: current models, clear errors, automatic tests
-2. Ten common topics with traceable sources (MedlinePlus)
+2. ✅ Ten common topics with traceable sources (MedlinePlus)
 3. Emergency check, and saying "I don't know" when there is no information
 4. Measured quality, using a fixed set of test questions
 5. Clearer interface and better privacy
+
+Source of the medical texts: MedlinePlus, National Library of Medicine. MedlinePlus does not
+endorse this project.
