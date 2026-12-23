@@ -22,6 +22,7 @@ def test_each_section_becomes_one_part_that_knows_its_origin(tmp_path):
         "title": "Fever",
         "section": "Treatment",
         "url": "https://medlineplus.gov/fever.html",
+        "seek_help": "",
     }
 
 

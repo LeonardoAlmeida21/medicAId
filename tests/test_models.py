@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.errors import AppError
-from src.tools.llm_factory import GeminiEmbeddings, get_embeddings, get_llm
+from src.models import GeminiEmbeddings, get_embeddings, get_llm
 
 
 class FakeGoogle:

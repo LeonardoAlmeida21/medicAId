@@ -1,0 +1,194 @@
+# Warning signs that show the emergency message without asking the AI.
+# Written from the MedlinePlus pages in 'source'. No health professional has reviewed them.
+#
+# Each line is a search pattern for text in lower case, without accents, apostrophes or hyphens:
+# "Dói-me" is "doi me" and "can't" is "cant". The parts between " + " must all be in the message.
+# The first rule that matches decides the message, so suicide comes first.
+
+- id: suicide
+  kind: suicide
+  source: https://medlineplus.gov/suicide.html
+  pt:
+    - 'suicid\w*'
+    - '(matar|magoar|ferir|cortar) me (a mim|de proposito)|(matar|enforcar|atirar) (me|se)\b|me matar'
+    - '(quero|queria|vontade de|preferia|prefiro|pensar em|penso em|pensei em) morrer'
+    - 'nao (quero|queria|aguento|consigo|vale a pena|me apetece) (mais )?(viver|continuar a viver|estar vivo|estar viva)'
+    - '(acabar|terminar) com (a (minha )?vida|tudo|isto tudo)|tirar a (minha |propria )*vida|por (um )?fim a (minha )?vida'
+    - 'melhor (morto|morta|sem mim)|sem razao para viver'
+  en:
+    - 'suicid\w*'
+    - '(kill|killing|harm|harming) (myself|himself|herself|themselves)|self harm\w*'
+    - '(want|wants|wanted|going|thinking|think|urge|feel like)( \w+){0,3} (hurt|hurting|cut|cutting) (myself|himself|herself)'
+    - '(end|ending|take|taking) (my|his|her|their) (own )?life|(end|ending) it all'
+    - '(want|wants|wish|wanna|going) to die\b|wanna die|wish i was dead|better off dead|better off without me'
+    - 'dont want to (live|be alive|be here|exist)|no reason to live|nothing to live for'
+
+- id: poisoning
+  kind: poisoning
+  source: https://medlineplus.gov/poisoning.html
+  pt:
+    - '(engol\w+|beb(i|eu|er|ido)\b|ingeri\w*|inal\w+|respir\w+|com(i|eu)\b|provou) + (lixivia|detergente|veneno|amoniaco|diluente|gasolina|gasoleo|petroleo|raticida|pesticida|herbicida|soda caustica|anticongelante|monoxido|produtos? de limpeza|pilhas?\b)'
+    - '(tom(ei|ou|ar)\b|engol\w+) + (caixa (inteira |toda |cheia )?de|frasco (inteiro|todo|cheio)|(comprimidos|medicamentos|remedios|doses?) a mais|(muitos|demasiados|dezenas de) (comprimidos|medicamentos|remedios))'
+    - 'overdose|sobredosagem|sobredose|envenenad\w*|intoxicad\w*'
+  en:
+    - '(swallow\w*|drank|drink\w*|ate|eaten|inhal\w*|breathed) + (bleach|detergent|poison|ammonia|paint thinner|gasoline|petrol|pesticide|weed ?killer|rat poison|antifreeze|drain cleaner|cleaning (product|fluid)s?|carbon monoxide|batter(y|ies))'
+    - '(took|taken|swallowed) + ((whole|entire|full) (box|bottle|pack|packet|strip)|all (my|the|his|her) (pills|tablets|medicine)|too (many|much) (\w+ )?(pills|tablets|medicine|medication|paracetamol|acetaminophen|ibuprofen|aspirin))'
+    - 'overdos\w*|been poisoned'
+
+- id: heart
+  kind: medical
+  source: https://medlineplus.gov/heartattack.html
+  pt:
+    - '(\bdor(es)?\b|\bdoi\b|\bdoem\b|\bdoer\b|aperto|apertad\w*|pressao|\bpeso\b|opressao|pontadas?|esmag\w*) + \bpeito\b(?! do pe)'
+    - '(estou|esta|ter|acho|parece|sera) + (ataque cardiaco|ataque do coracao|enfarte|infarto)'
+  en:
+    - '(pain\w*|hurt\w*|tight\w*|pressure|crushing|heavy|heaviness|squeez\w*|weight|ach(e|es|ing)\b|discomfort) + \bchest\b'
+    - '(having|have|think|like|could|is this) + heart attack'
+
+- id: breathing
+  kind: medical
+  source: https://medlineplus.gov/firstaid.html
+  pt:
+    - 'falta de ar|sem ar\b|nao (consig\w+|conseg\w+|esta a) respirar|mal (consig\w+|conseg\w+) respirar'
+    - '(dificuldades?|dificil|custa\w*|aflit\w*) (\w+ ){0,3}respirar'
+    - 'sufoc\w*'
+    - 'engasgad\w*'
+    - 'asfixi\w*'
+    - 'afogad\w*'
+    - '(labios|dedos|cara) + (azuis|azul|roxos|roxa)'
+  en:
+    - '(cant|cannot|can not|not|unable to|barely|hardly|struggling to|hard to) (\w+ )?(breathe|breath)\b'
+    - '(trouble|difficulty|problems?|difficult) (\w+ ){0,2}breathing|short(ness)? of breath|out of breath|gasping|stopped breathing'
+    - 'chok(ing|ed)'
+    - 'suffocat\w*'
+    - 'drown(ed|ing)'
+    - '(lips|fingers|face) + (blue|purple)'
+
+- id: stroke
+  kind: medical
+  source: https://medlineplus.gov/stroke.html
+  pt:
+    - '\b(cara|rosto|boca|face)\b + (de lado|ao lado|tort\w+|caid\w+|descaid\w+|paralisad\w+|dormente)'
+    - '(nao (consig\w+|conseg\w+)|dificuldade em|deixou de|deixei de) falar'
+    - '\bfal\w+ + (enrolad\w+|arrastad\w+|entaramelad\w+|baralhad\w+)'
+    - '(um lado|lado (direito|esquerdo)|metade) do corpo|paralisad\w+|paralisia'
+    - '(de repente|subit\w+) + (nao consig\w+|nao conseg\w+|deix\w+ de|sem forca|fraqueza|perd\w+|dormente) + (mexer|braco|perna|ver\b|visao|andar|equilibrio)'
+    - '(estou|esta|ter|acho|parece|sera) (\w+ ){0,3}avc'
+  en:
+    - '\b(face|mouth|smile)\b + (droop\w*|dropp\w*|numb|crooked|one side|to one side|paraly[sz]ed)'
+    - '(cant|cannot|trouble|difficulty|unable to|not) (speak|speaking|talk|talking)\b'
+    - '(speech|speaking|talking|words|talk) + (slur\w*|garbled|jumbled)'
+    - 'slurr\w*'
+    - 'one side of (my|his|her|their|the) (body|face)|paraly[sz]ed'
+    - 'sudden\w* + (cant|cannot|lost|weak\w*|numb\w*|blind|loss) + (move|arm|leg|see|vision|sight|walk|balance|side|blind)'
+    - '(having|have|had|think|like) (\w+ ){0,2}stroke'
+
+- id: unconscious
+  kind: medical
+  source: https://medlineplus.gov/firstaid.html
+  pt:
+    - 'desmai\w+|inconsciente|perd\w+ (os sentidos|a consciencia)'
+    - 'nao (acorda|reage|responde)\b(?! (a|ao) (tratamento|medica\w*))|nao (o |a )?(consigo|conseguimos) acordar'
+  en:
+    - 'unconscious|unresponsive|pass(ed|es|ing) out|faint(ed|ing)|collapsed|lost consciousness'
+    - '(wont|not|doesnt|cant|didnt|isnt) (\w+ ){0,2}(wake|waking)( \w+)? ?up|(isnt|not|wont|doesnt) respond\w*(?! to (treatment|med\w*))'
+
+- id: seizure
+  kind: medical
+  source: https://medlineplus.gov/seizures.html
+  pt: ['convuls\w+|ataques? epilepti\w+']
+  en: ['seizures?|convuls\w+']
+
+- id: allergic-reaction
+  kind: medical
+  source: https://medlineplus.gov/anaphylaxis.html
+  pt:
+    - 'garganta + (fech\w+|apert\w+)'
+    - '\b(lingua|labios?|cara|olhos)\b + inch\w+'
+    - 'anafila\w+|reacao alergica (grave|forte)'
+  en:
+    - 'throat + (clos(e|ed|es|ing)\b|tighten\w*|swelling (up|shut))'
+    - '\b(tongue|lips?|face|eyes)\b + (swell\w*|swollen)'
+    - 'anaphyla\w+|(severe|serious|bad) allergic reaction'
+
+- id: heavy-bleeding
+  kind: medical
+  source: https://medlineplus.gov/bleeding.html
+  pt:
+    - '(sang\w+) + (nao (para|parou|estanca|consigo parar)|jorr\w+|sem parar)'
+    - '(muito|imenso|tanto) sangue'
+    - '(sangr\w+) (muito|imenso)'
+    - 'hemorragia'
+  en:
+    - '(blood|bleed\w*) + (wont stop|not stop\w*|doesnt stop|cant stop|hasnt stopped|gushing|pouring|spurting)'
+    - '(lot|lots) of blood'
+    - '(bleeding (heavily|badly|a lot))'
+    - '(heavy|severe|heavily) bleeding'
+    - 'h(a)?emorrhag\w+'
+
+- id: internal-bleeding
+  kind: medical
+  source: https://medlineplus.gov/gastrointestinalbleeding.html
+  pt:
+    - '(vomit\w+|toss\w+|cusp\w+|expetor\w+) + (?<!ao )(?<!analises de )\bsangue\b'
+    - 'borras de cafe'
+    - '\b(fezes|coco)\b + (pretas?|negras?|sangue)'
+  en:
+    - '(vomit\w*|threw up|throwing up|cough\w*|spit\w*) + \bblood(y)?\b(?! (pressure|test\w*|sugar))'
+    - 'coffee grounds'
+    - '(black|tarry|bloody) (stools?|poop)|blood in (my|the|his|her) (stools?|poop)'
+
+- id: sudden-severe-headache
+  kind: medical
+  source: https://medlineplus.gov/headache.html
+  pt:
+    - '(pior|mais forte) dor de cabeca'
+    - 'dor(es)? de cabeca + (subit\w+|repentin\w+|explosiv\w+|de repente)'
+  en:
+    - 'worst headache'
+    - 'headache + (sudden\w*|explosive|thunderclap)'
+
+- id: headache-with-warning-signs
+  kind: medical
+  source: https://medlineplus.gov/headache.html
+  pt:
+    - '(dor(es)? de cabeca|doi me a cabeca|febre) + (pescoco|nuca) (\w+ )?(rij\w+|rigid\w+|dur\w+|pres\w+)'
+    - '(dor(es)? de cabeca|doi me a cabeca|febre) + (rigidez (do|no) pescoco|rigidez da nuca|confus[ao]\b|confusao|desorientad\w+|delir\w+)'
+  en:
+    - '(headache|fever) + (stiff neck|neck (\w+ )?stiff|confus(ed|ion)|disoriented|delirious)'
+
+- id: head-injury
+  kind: medical
+  source: https://medlineplus.gov/headinjuries.html
+  pt:
+    - '(bat\w+|pancada|queda|ca(i|iu)\b|levei) + \bcabeca\b + (vomit\w+|enjo\w+|confus\w+|sonolent\w+|tont\w+|dor(es)? de cabeca|nao me lembro|baralhad\w+)'
+  en:
+    - '(hit|blow|bang\w*|bump\w*|injur\w+|fell|knock\w*) + \bhead\b + (vomit\w*|throw\w* up|threw up|confus\w+|drowsy|sleepy|dizzy|headache|dont remember|cant remember)'
+
+- id: spine
+  kind: medical
+  source: https://medlineplus.gov/spinalcordinjuries.html
+  pt:
+    - '(costas|coluna|pernas?|virilhas?) + (urin\w+|xixi|bexiga|fezes) + (control\w+|sem (dar conta|querer|sentir)|nao (consig\w+|segur\w+)|perd\w+|incontinen\w+)'
+    - '(nao sinto|deixei de sentir|nao consigo mexer|deixei de mexer) (as |a )?(minhas )?pernas'
+  en:
+    - '\b(back|spine|legs?|groin)\b + (bladder|bowels?|pee(ing)?|urin\w+) + (control|cant|cannot|lost|losing|without|unable)'
+    - '(cant|cannot|dont|unable to) (feel|move) my legs'
+
+- id: broken-or-dislocated
+  kind: medical
+  source: https://medlineplus.gov/dislocations.html
+  pt:
+    - '\b(perna|braco|joelho|ombro|cotovelo|tornozelo|pulso|dedo|pe|mao|anca)\b + (tort[ao]\b|deformad\w+|angulo|fora do (sitio|lugar)|saiu do (sitio|lugar))'
+    - '\bosso\b + (a vista|expost\w+|de fora|\bvejo\b|ve se)'
+  en:
+    - '\b(leg|arm|knee|shoulder|elbow|ankle|wrist|finger|foot|hand|hip)\b + ((strange|weird|odd|wrong|funny|unnatural) angle|deformed|out of place|bent the wrong way|popped out)'
+    - '\bbone\b + (sticking|poking|exposed|visible|through (the|my) skin|can see)'
+
+- id: sudden-abdominal-pain
+  kind: medical
+  source: https://medlineplus.gov/abdominalpain.html
+  pt:
+    - '\bdor(es)?\b + (barriga|abdomen|abdominal|estomago) + (insuportavel|horrivel|subit\w+|de repente)'
+  en:
+    - 'pain + (stomach|abdomen|abdominal|belly) + (unbearable|excruciating|sudden\w*)'

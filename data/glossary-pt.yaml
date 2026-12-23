@@ -1,0 +1,17 @@
+# Portuguese words that the AI tends to translate wrongly. When one is in the question, the AI is
+# told what it means. Words are compared in lower case and without accents.
+constipacao: common cold (NOT constipation)
+constipacoes: common colds (NOT constipation)
+constipado: having a common cold (NOT constipated)
+constipada: having a common cold (NOT constipated)
+prisao de ventre: constipation
+enfartado: too full after eating, indigestion (NOT a heart attack and NOT short of breath)
+enfartada: too full after eating, indigestion (NOT a heart attack and NOT short of breath)
+enxaqueca: migraine
+azia: heartburn
+ma disposicao: feeling sick to the stomach
+enjoo: nausea
+artrose: osteoarthritis
+entorse: sprain
+gripe: flu
+rijo: stiff

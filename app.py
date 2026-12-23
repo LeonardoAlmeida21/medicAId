@@ -2,11 +2,11 @@ import streamlit as st
 
 from src.config import load_settings
 from src.errors import AppError, user_message
-from src.graph import stream_answer
-from src.tools.db_manager import get_patient_history
+from src.graph import reply_to
+from src.history import get_patient_history
 
 st.set_page_config(
-    page_title="medicAId - AI Triage",
+    page_title="medicAId",
     page_icon="🩺",
     layout="wide"
 )
@@ -64,8 +64,10 @@ with st.sidebar:
 
 
 st.title("medicAId 🩺")
-st.markdown(f"""
-    **AI-Powered Orthopedic Triage System** *Hello, **{user_id}**. Describe your symptoms below.*
+st.markdown("""
+    Health questions answered only from trusted medical documents. Write in your own language.
+
+    This is a demonstration and does not replace a doctor. **In an emergency, call 112.**
 """)
 
 try:
@@ -85,13 +87,9 @@ if prompt := st.chat_input("How can I help you today?"):
 
     with st.chat_message("assistant"):
         try:
-            answer = st.write_stream(stream_answer({
-                "user_query": prompt,
-                "user_id": user_id,
-                "chat_history": st.session_state.messages,
-            }))
-            if not answer:
-                raise AppError("The AI service returned an empty answer. Please try again.")
-            st.session_state.messages.append({"role": "assistant", "content": answer})
+            with st.spinner("Looking for the answer in the documents..."):
+                reply = reply_to(prompt, user_id, st.session_state.messages[:-1])
+            st.markdown(reply.text)
+            st.session_state.messages.append({"role": "assistant", "content": reply.text})
         except Exception as exc:
             st.error(f"{user_message(exc)}\n\nIf this is urgent, do not wait for this app: call 112.")

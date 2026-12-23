@@ -1,11 +1,18 @@
 """Creates the AI models. Nothing is created until one of these functions is called."""
+import logging
+
 from google import genai
 from google.genai import types
+from langchain_core.exceptions import OutputParserException
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.output_parsers import JsonOutputParser
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_ollama import ChatOllama, OllamaEmbeddings
 
 from src.config import load_settings
 from src.errors import AppError
+
+logger = logging.getLogger(__name__)
 
 
 def get_llm(temperature: float = 0.3, json_mode: bool = False):
@@ -21,6 +28,17 @@ def get_llm(temperature: float = 0.3, json_mode: bool = False):
         model=settings.chat_model,
         google_api_key=settings.google_api_key,
     )
+
+
+def ask_json(instructions: str, message: str) -> dict:
+    """The model's JSON reply, or {} if it is badly written. Service failures are not hidden."""
+    chain = get_llm(temperature=0, json_mode=True) | JsonOutputParser()
+    try:
+        reply = chain.invoke([SystemMessage(instructions), HumanMessage(message)])
+    except OutputParserException:
+        logger.warning("The model reply was not valid JSON")
+        return {}
+    return reply if isinstance(reply, dict) else {}
 
 
 def get_embeddings():

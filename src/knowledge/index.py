@@ -1,11 +1,28 @@
 """Stores the medical documents and finds the parts that match a question."""
+from dataclasses import dataclass
+
 import chromadb
 from chromadb.config import Settings as ChromaSettings
 from chromadb.errors import NotFoundError
 
 from src import config
 from src.errors import AppError
-from src.tools.llm_factory import get_embeddings
+from src.models import get_embeddings
+
+# Change this when the stored information changes, so that an old index is not used by mistake.
+FORMAT = "v2"
+
+
+@dataclass(frozen=True)
+class Excerpt:
+    document: str
+    topic: str
+    title: str
+    section: str
+    url: str
+    text: str
+    seek_help: str  # what the document says about when to get medical help
+    score: float
 
 
 def _client():
@@ -17,7 +34,7 @@ def _client():
 
 def _collection_name() -> str:
     # Vectors from different models cannot be compared, so each model has its own index.
-    return config.load_settings().embedding_model
+    return f"{config.load_settings().embedding_model}-{FORMAT}"
 
 
 def build_index(texts: list[str], metadatas: list[dict]) -> int:
@@ -40,8 +57,11 @@ def build_index(texts: list[str], metadatas: list[dict]) -> int:
     return len(texts)
 
 
-def retrieve_context(query: str, k: int = 3) -> str:
-    """Return the k closest parts of the documents, ready to give to the model."""
+def search(queries: list[str], k: int = 5) -> list[Excerpt]:
+    """The parts of the documents closest to any version of the question, best first.
+
+    Parts below the model's threshold are left out, so the list can be empty.
+    """
     try:
         if not config.INDEX_DIR.exists():
             raise NotFoundError("no index yet")
@@ -51,8 +71,19 @@ def retrieve_context(query: str, k: int = 3) -> str:
             "The medical documents are not ready for this AI model. Run: python -m scripts.ingest"
         ) from None
 
-    found = collection.query(query_embeddings=[get_embeddings().embed_query(query)], n_results=k)
-    return "\n\n---\n\n".join(
-        f"SOURCE: {metadata['title']} ({metadata['url']})\nCONTENT: {text}"
-        for text, metadata in zip(found["documents"][0], found["metadatas"][0])
-    )
+    embeddings = get_embeddings()
+    vectors = [embeddings.embed_query(query) for query in dict.fromkeys(queries)]
+    found = collection.query(query_embeddings=vectors, n_results=k)
+
+    best: dict[str, Excerpt] = {}
+    for ids, texts, metadatas, distances in zip(
+        found["ids"], found["documents"], found["metadatas"], found["distances"]
+    ):
+        for id_, text, metadata, distance in zip(ids, texts, metadatas, distances):
+            score = 1 - distance
+            if id_ not in best or score > best[id_].score:
+                best[id_] = Excerpt(text=text, score=score, **metadata)
+
+    minimum = config.MIN_SCORE[config.load_settings().embedding_model]
+    good = [excerpt for excerpt in best.values() if excerpt.score >= minimum]
+    return sorted(good, key=lambda excerpt: -excerpt.score)[:k]

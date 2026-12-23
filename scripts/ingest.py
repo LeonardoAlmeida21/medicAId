@@ -7,8 +7,8 @@ from pathlib import Path
 
 from src import config
 from src.errors import AppError, user_message
-from src.knowledge.documents import read_document, sections
-from src.tools.rag import build_index
+from src.knowledge.documents import read_document, sections, seek_help
+from src.knowledge.index import build_index
 
 
 def load_chunks(folder: Path) -> tuple[list[str], list[dict]]:
@@ -30,6 +30,7 @@ def load_chunks(folder: Path) -> tuple[list[str], list[dict]]:
                 "title": document.title,
                 "section": section,
                 "url": document.url,
+                "seek_help": seek_help(document),
             })
     return texts, metadatas
 

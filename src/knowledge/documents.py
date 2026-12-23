@@ -1,4 +1,5 @@
 """The format of a medical document: a header saying where it came from, then the text."""
+import re
 from dataclasses import asdict, dataclass, fields
 from datetime import date
 from pathlib import Path
@@ -68,3 +69,25 @@ def sections(document: Document) -> list[tuple[str, str]]:
         else:
             lines.append(line)
     return result
+
+
+SEEK_HELP = re.compile(
+    r"right away|immediately|emergency|medical attention|let your health care provider know"
+    r"|\b(call|contact|see|consult|check with) (your|a|with your) (doctor|(health ?care )?provider)",
+    re.IGNORECASE,
+)
+ONLY_CHILDREN = re.compile(r"your child|if children", re.IGNORECASE)
+
+
+def seek_help(document: Document) -> str:
+    """The passages, exactly as published, that say when an adult should get medical help."""
+    passages = []
+    for _, body in sections(document):
+        joined = []
+        for block in body.split("\n\n"):
+            if joined and joined[-1].endswith(":"):
+                joined[-1] += f"\n\n{block}"  # a list belongs to the sentence that introduces it
+            else:
+                joined.append(block)
+        passages += [p for p in joined if SEEK_HELP.search(p) and not ONLY_CHILDREN.search(p)]
+    return "\n\n".join(passages)

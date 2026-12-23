@@ -10,6 +10,9 @@ from src.errors import AppError
 ROOT = Path(__file__).resolve().parent.parent
 KNOWLEDGE_DIR = ROOT / "data" / "knowledge_base"
 TOPICS_FILE = ROOT / "data" / "topics.yaml"
+RED_FLAGS_FILE = ROOT / "data" / "safety" / "red_flags.yaml"
+MEDICINES_FILE = ROOT / "data" / "safety" / "medicines.yaml"
+GLOSSARY_FILE = ROOT / "data" / "glossary-pt.yaml"
 QUESTIONS_FILE = ROOT / "data" / "evaluation" / "questions.yaml"
 INDEX_DIR = ROOT / "data" / "chroma_db"
 DB_PATH = ROOT / "data" / "triage.db"
@@ -19,6 +22,10 @@ MODELS = {
     "GEMINI": ("gemini-3.5-flash-lite", "gemini-embedding-2"),
     "OLLAMA": ("llama3.1", "bge-m3"),
 }
+
+# Parts of the documents less similar to the question than this are ignored. Each search model
+# has its own scale. Not measured yet for Gemini: there, only the AI decides what is useful.
+MIN_SCORE = {"bge-m3": 0.5, "gemini-embedding-2": 0.0}
 
 
 @dataclass(frozen=True)

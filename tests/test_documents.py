@@ -3,7 +3,7 @@ from dataclasses import replace
 import pytest
 
 from src.errors import AppError
-from src.knowledge.documents import Document, read_document, sections, write_document
+from src.knowledge.documents import Document, read_document, sections, seek_help, write_document
 
 DOCUMENT = Document(
     topic="fever",
@@ -52,3 +52,16 @@ def test_sections_keep_their_titles_and_all_the_text():
         ("What causes it?", "Infections:\n\n- Flu\n  - Type A"),
         ("Can it be prevented?", "Wash your hands."),
     ]
+
+
+def test_seek_help_collects_what_the_document_says_about_getting_help():
+    document = replace(
+        DOCUMENT,
+        text="Rest helps.\n\n## When should I see a doctor?\n\nGet medical help right away if you have:\n\n"
+        "- Confusion\n- Fainting\n\n## Children\n\nCall your health care provider if your child has a fever.",
+    )
+    assert seek_help(document) == "Get medical help right away if you have:\n\n- Confusion\n- Fainting"
+
+
+def test_seek_help_is_empty_when_the_document_says_nothing():
+    assert seek_help(replace(DOCUMENT, text="Rest helps.")) == ""

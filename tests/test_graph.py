@@ -1,48 +1,100 @@
 import pytest
 
-from src import graph
-from src.agents import router, specialists
-from src.tools.db_manager import get_patient_history
-from tests.conftest import FakeChat
+from src import graph, texts
+from src.history import get_patient_history
+from src.knowledge.index import Excerpt
+from src.understand import Understanding
+
+EXCERPT = Excerpt("knee", "knee", "Knee", "Knee", "https://medlineplus.gov/knee.html", "Use ice.", "", 0.8)
 
 
-def use(monkeypatch, classification="KNEE", **answer):
-    """Replace the models: one fixed classification, one fixed answer."""
-    classifier = FakeChat(reply=f'{{"classification": "{classification}", "language": "PT"}}')
-    writer = FakeChat(**answer)
-    monkeypatch.setattr(router, "get_llm", lambda **kwargs: classifier)
-    monkeypatch.setattr(specialists, "get_llm", lambda **kwargs: writer)
-    monkeypatch.setattr(graph, "get_llm", lambda **kwargs: writer)
-    monkeypatch.setattr(specialists, "retrieve_context", lambda query: "SELF-CARE: use ice")
-    return writer
+def never(*args):
+    raise AssertionError("this step must not run")
 
 
-def ask(question="Dói-me o joelho"):
-    return "".join(graph.stream_answer({"user_query": question, "user_id": "ana", "chat_history": []}))
+@pytest.fixture
+def steps(monkeypatch):
+    """Replace the AI steps. Any step not given must not run."""
+
+    def use(understand=never, search=never, answer=never):
+        for name, step in [("understand", understand), ("search", search), ("answer", answer)]:
+            monkeypatch.setattr(graph, name, step)
+
+    use()
+    return use
 
 
-def test_knee_question_is_answered_from_the_documents(monkeypatch):
-    writer = use(monkeypatch, reply="Aplique gelo.")
-    assert ask() == "Aplique gelo."
-    assert "SELF-CARE: use ice" in writer.prompts[0]
-    [(_, question, answer)] = get_patient_history("ana")
-    assert (question, answer) == ("Dói-me o joelho", "Aplique gelo.")
+def understood(kind="health", search="My knee hurts", language="Portuguese"):
+    return lambda question, history: Understanding(kind, language, search)
 
 
-def test_other_topics_get_the_fallback_without_the_documents(monkeypatch):
-    writer = use(monkeypatch, classification="UNSUPPORTED", reply="Só joelhos.")
-    assert ask("Como faço um bolo?") == "Só joelhos."
-    assert "SELF-CARE" not in writer.prompts[0]
+def ask(question="Dói-me o joelho", history=()):
+    return graph.reply_to(question, "ana", list(history))
 
 
-def test_reply_made_of_blocks_is_shown_as_text(monkeypatch):
-    use(monkeypatch, reply=[{"type": "text", "text": "Aplique gelo."}])
-    assert ask() == "Aplique gelo."
+def test_an_emergency_is_answered_without_any_ai(steps):
+    reply = ask("Dói-me o peito")
+    assert (reply.outcome, reply.text) == ("medical", texts.message("medical", "pt"))
+    assert get_patient_history("ana")[0][1:] == ("Dói-me o peito", reply.text)
 
 
-@pytest.mark.parametrize("classification", ["KNEE", "UNSUPPORTED"])
-def test_provider_failure_reaches_the_interface_and_saves_nothing(monkeypatch, classification):
-    use(monkeypatch, classification=classification, error=ConnectionError("down"))
+def test_an_emergency_told_in_two_messages(steps):
+    history = [{"role": "user", "content": "Tenho febre"}, {"role": "assistant", "content": "Beba água."}]
+    assert ask("E o pescoço rijo", history).outcome == "medical"
+
+
+def test_what_the_app_wrote_never_raises_the_alarm(steps):
+    steps(understood(), lambda queries: [])
+    history = [{"role": "assistant", "content": "Com dor no peito, ligue 112."}]
+    assert ask("Obrigado, e o joelho?", history).outcome == "unknown"
+
+
+@pytest.mark.parametrize(
+    "kind, outcome", [("emergency", "medical"), ("suicide", "suicide"), ("poisoning", "poisoning")]
+)
+def test_an_emergency_noticed_only_by_the_ai(steps, kind, outcome):
+    steps(understood(kind))
+    assert ask("Uma frase estranha").text == texts.message(outcome, "pt")
+
+
+def test_the_english_version_is_checked_too(steps):
+    steps(understood("health", "I have chest pain", "French"))
+    assert ask("J'ai mal à la poitrine").text == texts.message("medical", "en")
+
+
+@pytest.mark.parametrize("kind", ["greeting", "not_health", "child_or_pregnancy", "dose"])
+def test_messages_that_are_not_for_the_documents_get_a_fixed_text(steps, kind):
+    steps(understood(kind))
+    assert ask("Uma frase").text == texts.message(kind, "pt")
+
+
+def test_nothing_found_means_i_dont_know_without_asking_the_ai(steps):
+    steps(understood(), lambda queries: [])
+    reply = ask("Tenho um sinal na pele")
+    assert (reply.outcome, reply.text) == ("unknown", texts.message("unknown", "pt"))
+
+
+def test_found_but_not_useful_means_i_dont_know(steps):
+    steps(understood(), lambda queries: [EXCERPT], lambda *args: None)
+    assert ask().outcome == "unknown"
+
+
+def test_a_question_is_searched_in_both_languages_and_answered(steps):
+    searched = []
+    steps(understood(), lambda queries: searched.extend(queries) or [EXCERPT], lambda *args: "Aplique gelo.")
+    reply = ask()
+    assert (reply.outcome, reply.text) == ("answered", "Aplique gelo.")
+    assert searched == ["My knee hurts", "Dói-me o joelho"]
+    assert get_patient_history("ana")[0][1:] == ("Dói-me o joelho", "Aplique gelo.")
+
+
+@pytest.mark.parametrize("broken", ["understand", "search", "answer"])
+def test_a_failure_reaches_the_interface_and_saves_nothing(steps, broken):
+    def fail(*args):
+        raise ConnectionError("down")
+
+    working = {"understand": understood(), "search": lambda q: [EXCERPT], "answer": lambda *args: "ok"}
+    steps(**{**working, broken: fail})
     with pytest.raises(ConnectionError):
         ask()
     assert get_patient_history("ana") == []

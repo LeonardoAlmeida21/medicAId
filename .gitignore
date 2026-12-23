@@ -34,6 +34,9 @@
 !data/knowledge_base/
 !data/knowledge_base/*.md
 !data/topics.yaml
+!data/glossary-pt.yaml
+!data/safety/
+!data/safety/*.yaml
 !data/evaluation/
 !data/evaluation/*.yaml
 

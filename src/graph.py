@@ -1,83 +1,91 @@
-"""Connects the steps: classify the question, then answer it or explain the limits."""
-from collections.abc import Iterator
+"""The order of the steps. Any step can end the conversation with a fixed message.
+
+warning signs -> understand -> search -> answer
+"""
+from dataclasses import dataclass
 from typing import TypedDict
 
-from langchain_core.output_parsers import StrOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from langgraph.graph import END, StateGraph
 
-from src.agents.router import route_query
-from src.agents.specialists import generate_diagnosis
-from src.tools.db_manager import log_interaction
-from src.tools.llm_factory import get_llm
+from src import texts
+from src.answer import answer
+from src.history import log_interaction
+from src.knowledge.index import Excerpt, search
+from src.safety import check
+from src.understand import DANGERS, Understanding, understand
 
-SUPPORTED_INTENTS = ["KNEE"]
-
-fallback_system_prompt = """
-You are the polite customer service layer of 'medicAId'.
-Your job is to generate a short, friendly message in the target language.
-
-RULES:
-1. Language: Answer strictly in {language}.
-2. Tone: Professional and helpful.
-
-SCENARIOS:
-- If Intent is 'GREETING': Say hello, identify yourself as medicAId, and ask about knee symptoms.
-- If Intent is 'UNSUPPORTED' or 'BACK': Apologize, say you currently only specialize in Knee issues, and suggest seeing a doctor for other problems.
-"""
+EARLIER_QUESTIONS = 3  # an emergency may be told over several messages
 
 
-class AgentState(TypedDict, total=False):
-    user_id: str
-    user_query: str
-    chat_history: list
-    classification: str  # KNEE, BACK, UNSUPPORTED or GREETING
-    language: str  # for example EN or PT
-    final_response: str
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    outcome: str  # "answered", or the name of the fixed message shown
 
 
-def router_node(state: AgentState):
-    return route_query(state["user_query"])
+class State(TypedDict, total=False):
+    question: str
+    history: list[dict]
+    understood: Understanding
+    excerpts: list[Excerpt]
+    reply: Reply
 
 
-def specialist_node(state: AgentState):
-    response = generate_diagnosis(state["user_query"], state["language"], state.get("chat_history"))
-    return _save(state, response)
+def _fixed(kind: str, language: str) -> dict:
+    return {"reply": Reply(texts.message(kind, language), kind)}
 
 
-def fallback_node(state: AgentState):
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", fallback_system_prompt),
-        ("human", "Intent: {intent}. Generate the message."),
-    ])
-    chain = prompt | get_llm(temperature=0.3) | StrOutputParser()
-    response = chain.invoke({"intent": state["classification"], "language": state["language"]})
-    return _save(state, response)
+def safety_step(state: State):
+    """Runs before any AI, so it works even when the AI service is down."""
+    earlier = [m["content"] for m in state["history"] if m["role"] == "user"][-EARLIER_QUESTIONS:]
+    alert = check(state["question"], earlier)
+    return _fixed(alert.kind, alert.language) if alert else {}
 
 
-def _save(state: AgentState, response: str):
-    log_interaction(state.get("user_id", "guest"), state["user_query"], state["classification"], response)
-    return {"final_response": response}
+def understand_step(state: State):
+    understood = understand(state["question"], state["history"])
+    language = texts.language_code(understood.language)
+    if understood.kind in DANGERS:
+        return _fixed(DANGERS[understood.kind], language)
+    # The list only knows Portuguese and English. The English version covers other languages.
+    if alert := check(understood.search):
+        return _fixed(alert.kind, language)
+    if understood.kind != "health":
+        return _fixed(understood.kind, language)
+    return {"understood": understood}
 
 
-def decide_next_step(state: AgentState) -> str:
-    return "specialist" if state["classification"] in SUPPORTED_INTENTS else "fallback"
+def search_step(state: State):
+    understood = state["understood"]
+    excerpts = search([understood.search, state["question"]])
+    return {"excerpts": excerpts} if excerpts else _fixed("unknown", texts.language_code(understood.language))
 
 
-workflow = StateGraph(AgentState)
-workflow.add_node("router", router_node)
-workflow.add_node("specialist", specialist_node)
-workflow.add_node("fallback", fallback_node)
-workflow.set_entry_point("router")
-workflow.add_conditional_edges("router", decide_next_step, ["specialist", "fallback"])
-workflow.add_edge("specialist", END)
-workflow.add_edge("fallback", END)
+def answer_step(state: State):
+    understood = state["understood"]
+    text = answer(state["question"], understood, state["excerpts"])
+    return {"reply": Reply(text, "answered")} if text else _fixed("unknown", texts.language_code(understood.language))
+
+
+def _next(step: str):
+    return lambda state: END if "reply" in state else step
+
+
+workflow = StateGraph(State)
+workflow.add_node("safety", safety_step)
+workflow.add_node("understand", understand_step)
+workflow.add_node("search", search_step)
+workflow.add_node("answer", answer_step)
+workflow.set_entry_point("safety")
+workflow.add_conditional_edges("safety", _next("understand"), ["understand", END])
+workflow.add_conditional_edges("understand", _next("search"), ["search", END])
+workflow.add_conditional_edges("search", _next("answer"), ["answer", END])
+workflow.add_edge("answer", END)
 app = workflow.compile()
 
 
-def stream_answer(inputs: dict) -> Iterator[str]:
-    """Yield the answer as it is written, without the router's internal JSON."""
-    for chunk, metadata in app.stream(inputs, stream_mode="messages"):
-        # .text also covers models that reply with a list of blocks instead of a string.
-        if metadata.get("langgraph_node") in ("specialist", "fallback") and chunk.text:
-            yield chunk.text
+def reply_to(question: str, user_id: str, history: list[dict]) -> Reply:
+    """Answer the question. 'history' is the conversation before it."""
+    reply = app.invoke({"question": question, "history": history})["reply"]
+    log_interaction(user_id, question, reply.outcome, reply.text)
+    return reply
