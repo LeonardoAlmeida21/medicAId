@@ -9,7 +9,7 @@ from src.errors import AppError
 
 
 def get_llm(temperature: float = 0.3, json_mode: bool = False):
-    """The model that writes text."""
+    """The model that writes text. Temperature only applies to Ollama: Gemini ignores it."""
     settings = load_settings()
     if settings.provider == "OLLAMA":
         return ChatOllama(
@@ -19,7 +19,6 @@ def get_llm(temperature: float = 0.3, json_mode: bool = False):
         )
     return ChatGoogleGenerativeAI(
         model=settings.chat_model,
-        temperature=temperature,
         google_api_key=settings.google_api_key,
     )
 

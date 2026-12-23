@@ -57,3 +57,8 @@ def test_provider_decides_which_models_are_created(monkeypatch):
     monkeypatch.setenv("GOOGLE_API_KEY", "a-key")
     assert get_llm().model.endswith("gemini-3.5-flash-lite")
     assert get_embeddings().model == "gemini-embedding-2"
+
+
+def test_gemini_is_not_sent_a_temperature_it_ignores(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "a-key")
+    assert get_llm(temperature=0).temperature is None
