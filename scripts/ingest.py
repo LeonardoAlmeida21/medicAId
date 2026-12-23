@@ -5,31 +5,32 @@ Run from the project folder: python -m scripts.ingest
 import sys
 from pathlib import Path
 
-from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
-
 from src import config
 from src.errors import AppError, user_message
+from src.knowledge.documents import read_document, sections
 from src.tools.rag import build_index
-
-HEADERS = [("#", "section"), ("##", "subsection"), ("###", "topic")]
 
 
 def load_chunks(folder: Path) -> tuple[list[str], list[dict]]:
-    """Split every .md file by section. Each part keeps its title and its file name."""
+    """Turn every section of every document into one part that remembers its origin."""
     files = sorted(Path(folder).glob("*.md"))
     if not files:
-        raise AppError(f"No .md files found in {folder}.")
-
-    # The titles carry the urgency ("EMERGENCY", "SELF-CARE"), so they stay in the text.
-    by_section = MarkdownHeaderTextSplitter(HEADERS, strip_headers=False)
-    by_size = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
+        raise AppError(f"No documents found in {folder}. Run: python -m scripts.collect")
 
     texts, metadatas = [], []
     for file in files:
-        sections = by_section.split_text(file.read_text(encoding="utf-8"))
-        for part in by_size.split_documents(sections):
-            texts.append(part.page_content)
-            metadatas.append({"source": file.stem})
+        document = read_document(file)
+        for section, body in sections(document):
+            # The title goes with the text: "Treatment" alone does not say of what.
+            label = document.title if section == document.title else f"{document.title}: {section}"
+            texts.append(f"{label}\n\n{body}")
+            metadatas.append({
+                "document": file.stem,
+                "topic": document.topic,
+                "title": document.title,
+                "section": section,
+                "url": document.url,
+            })
     return texts, metadatas
 
 

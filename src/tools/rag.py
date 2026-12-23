@@ -53,6 +53,6 @@ def retrieve_context(query: str, k: int = 3) -> str:
 
     found = collection.query(query_embeddings=[get_embeddings().embed_query(query)], n_results=k)
     return "\n\n---\n\n".join(
-        f"SOURCE: {metadata['source']}\nCONTENT: {text}"
+        f"SOURCE: {metadata['title']} ({metadata['url']})\nCONTENT: {text}"
         for text, metadata in zip(found["documents"][0], found["metadatas"][0])
     )

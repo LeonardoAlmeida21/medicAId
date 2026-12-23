@@ -5,7 +5,9 @@ from src.tools import rag
 from tests.conftest import FakeEmbeddings
 
 TEXTS = ["EMERGENCY obvious deformity of the leg", "SELF-CARE apply an ice pack", "ROUTINE morning stiffness"]
-METADATA = [{"source": "knee"}] * 3
+ORIGIN = {"title": "Knee", "url": "https://example.org/knee"}
+METADATA = [ORIGIN] * 3
+LABEL = "SOURCE: Knee (https://example.org/knee)\nCONTENT: "
 
 
 @pytest.fixture(autouse=True)
@@ -16,7 +18,7 @@ def local_mode(monkeypatch):
 
 def test_finds_the_text_that_matches_the_question():
     assert rag.build_index(TEXTS, METADATA) == 3
-    assert rag.retrieve_context("can I use an ice pack", k=1) == "SOURCE: knee\nCONTENT: SELF-CARE apply an ice pack"
+    assert rag.retrieve_context("can I use an ice pack", k=1) == LABEL + "SELF-CARE apply an ice pack"
 
 
 def test_missing_index_says_how_to_create_it():
@@ -34,9 +36,9 @@ def test_index_from_another_model_is_not_used(monkeypatch):
 
 def test_building_again_replaces_the_old_content():
     rag.build_index(TEXTS, METADATA)
-    rag.build_index(["SELF-CARE rest"], [{"source": "knee"}])
+    rag.build_index(["SELF-CARE rest"], [ORIGIN])
     context = rag.retrieve_context("ice pack", k=3)
-    assert context == "SOURCE: knee\nCONTENT: SELF-CARE rest"
+    assert context == LABEL + "SELF-CARE rest"
 
 
 def test_failed_build_keeps_the_previous_index(monkeypatch):
@@ -48,6 +50,6 @@ def test_failed_build_keeps_the_previous_index(monkeypatch):
 
     monkeypatch.setattr(rag, "get_embeddings", Broken)
     with pytest.raises(ConnectionError):
-        rag.build_index(["new"], [{"source": "x"}])
+        rag.build_index(["new"], [ORIGIN])
     monkeypatch.setattr(rag, "get_embeddings", FakeEmbeddings)
     assert "ice pack" in rag.retrieve_context("ice pack", k=1)

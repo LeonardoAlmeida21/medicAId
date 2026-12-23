@@ -17,11 +17,6 @@
 !src/
 !src/**
 
-# Utils Folder (shows how I built the knowledge base)
-
-!utils/
-!utils/**
-
 # SCRIPTS Folder (Ingestion)
 !scripts/
 !scripts/**
@@ -38,6 +33,9 @@
 !data/
 !data/knowledge_base/
 !data/knowledge_base/*.md
+!data/topics.yaml
+!data/evaluation/
+!data/evaluation/*.yaml
 
 # 3. FINAL SECURITY (Re-ignore junk that might be inside allowed folders)
 # Even if you unblocked the src/ folder, we don't want __pycache__ inside it.
