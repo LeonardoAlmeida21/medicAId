@@ -40,8 +40,8 @@
 - `llm_factory.get_llm(temperature: float = 0.3, json_mode: bool = False)`; `llm_factory.get_embeddings()` com `embed_documents(list[str])` e `embed_query(str)`.
 - `llm_factory.GeminiEmbeddings(client, model)`: pergunta `task: question answering | query: {q}`, documento `title: none | text: {t}`, um `Content` por texto, sem `task_type`; `AppError` se o número de vetores for diferente do de textos.
 
-- [ ] Testes: fornecedor por omissão é GEMINI; `ollama` minúsculo funciona; chave em branco e fornecedor desconhecido dão `AppError` com o nome da variável; mensagens distintas para chave rejeitada, limite atingido, modelo inexistente, serviço inacessível e modelo Ollama por instalar; erro desconhecido não mostra o texto técnico; formato dos textos do Gemini.
-- [ ] Ver falhar, implementar, ver passar, commit.
+- [x] Testes: fornecedor por omissão é GEMINI; `ollama` minúsculo funciona; chave em branco e fornecedor desconhecido dão `AppError` com o nome da variável; mensagens distintas para chave rejeitada, limite atingido, modelo inexistente, serviço inacessível e modelo Ollama por instalar; erro desconhecido não mostra o texto técnico; formato dos textos do Gemini.
+- [x] Ver falhar, implementar, ver passar, commit.
 
 ### Task 2: índice e pesquisa
 
@@ -52,8 +52,8 @@
 - `rag.retrieve_context(query: str, k: int = 3) -> str`: formato `SOURCE: …\nCONTENT: …`; `AppError` com `python -m scripts.ingest` se não houver índice para o modelo atual.
 - `ingest.load_chunks(folder) -> tuple[list[str], list[dict]]`; `ingest.ingest_data() -> int`.
 
-- [ ] Testes: encontra o texto certo; índice em falta; índice de outro modelo; reingerir não duplica; falha a meio conserva o índice; o texto do excerto mantém o título da secção ("EMERGENCY").
-- [ ] Ver falhar, implementar, ver passar, commit.
+- [x] Testes: encontra o texto certo; índice em falta; índice de outro modelo; reingerir não duplica; falha a meio conserva o índice; o texto do excerto mantém o título da secção ("EMERGENCY").
+- [x] Ver falhar, implementar, ver passar, commit.
 
 ### Task 3: fluxo e histórico
 
@@ -64,25 +64,25 @@
 - `graph.stream_answer(inputs: dict) -> Iterator[str]`: só texto do especialista ou da alternativa.
 - `db_manager` cria a tabela na primeira utilização, não ao importar.
 
-- [ ] Testes: joelho vai ao especialista e recebe o contexto; outro tema vai à alternativa; JSON do classificador nunca aparece; resposta em blocos; falha do fornecedor não guarda nada; histórico por utilizador.
-- [ ] Ver falhar, implementar, ver passar, commit.
+- [x] Testes: joelho vai ao especialista e recebe o contexto; outro tema vai à alternativa; JSON do classificador nunca aparece; resposta em blocos; falha do fornecedor não guarda nada; histórico por utilizador.
+- [x] Ver falhar, implementar, ver passar, commit.
 
 ### Task 4: interface
 
 **Files:** Modify `app.py`. Create `tests/test_app.py` (com `streamlit.testing.v1.AppTest`).
 
-- [ ] Testes: abre sem chave; responde a uma pergunta; numa falha mostra `user_message` e a indicação de ligar 112 se for urgente, sem texto técnico.
-- [ ] Ver falhar, implementar, ver passar, commit.
+- [x] Testes: abre sem chave; responde a uma pergunta; numa falha mostra `user_message` e a indicação de ligar 112 se for urgente, sem texto técnico.
+- [x] Ver falhar, implementar, ver passar, commit.
 
 ### Task 5: documentação e testes no GitHub
 
 **Files:** Modify `README.md`, `.gitignore`. Create `.env.example`, `CLAUDE.md`, `.github/workflows/tests.yml`. Delete `current_task.md`.
 
-- [ ] README corrigido: ligação para clonar, versões, nome da base de dados, `bge-m3`, passos reais, estado do projeto.
-- [ ] Correr a suite completa, commit, push, confirmar a execução no GitHub.
+- [x] README corrigido: ligação para clonar, versões, nome da base de dados, `bge-m3`, passos reais, estado do projeto.
+- [x] Correr a suite completa, commit, push, confirmar a execução no GitHub.
 
 ### Task 6: ensaio real
 
-- [ ] Clone limpo, seguir o README em modo Ollama, ingerir, perguntar pelo joelho em português no browser e guardar uma imagem.
-- [ ] Confirmar com o serviço real do Gemini que uma chave inválida dá a mensagem certa.
+- [x] Clone limpo, seguir o README em modo Ollama, ingerir, perguntar pelo joelho em português no browser e guardar uma imagem.
+- [x] Confirmar com o serviço real do Gemini que uma chave inválida dá a mensagem certa.
 - [ ] Fica por confirmar até haver chave: respostas e pesquisa no modo Gemini.

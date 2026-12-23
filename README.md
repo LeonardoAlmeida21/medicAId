@@ -40,7 +40,7 @@ Then open `.env` and choose one option:
 paste it after `GOOGLE_API_KEY=`. Your questions are sent to Google.
 
 **B. Ollama.** Set `AI_PROVIDER=OLLAMA`, install [Ollama](https://ollama.com) and download
-the two models (about 6 GB). Without a graphics card, answers can take a minute or more.
+the two models (about 6 GB). Without a graphics card, an answer can take a few minutes.
 
 ```bash
 ollama pull llama3.1

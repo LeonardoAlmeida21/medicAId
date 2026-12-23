@@ -109,17 +109,26 @@ Cada fase termina com algo que se pode experimentar, com testes a passar e com u
 commit próprio. Só se avança depois de a experimentar.
 
 ### Fase 1: pôr a app a funcionar
-- [ ] Modelos e definições num só ficheiro (`src/config.py`): `gemini-3.5-flash-lite` e
+- [x] Modelos e definições num só ficheiro (`src/config.py`): `gemini-3.5-flash-lite` e
       `gemini-embedding-2`; no modo local, `llama3.1` e `bge-m3`.
-- [ ] Criar os modelos só quando são precisos. Hoje, sem chave, a app rebenta ao abrir
+- [x] Criar os modelos só quando são precisos. Hoje, sem chave, a app rebenta ao abrir
       e não se consegue testar.
-- [ ] Mensagens de erro compreensíveis no lugar do erro técnico.
-- [ ] `requirements.txt` só com as dependências diretas.
-- [ ] Testes com uma IA simulada, sem chave nem custos, a correr no GitHub a cada push.
-- [ ] README corrigido, `.env.example`, `CLAUDE.md`, `.gitignore` a aceitar testes e
+- [x] Mensagens de erro compreensíveis no lugar do erro técnico.
+- [x] `requirements.txt` só com as dependências diretas.
+- [x] Testes com uma IA simulada, sem chave nem custos, a correr no GitHub a cada push.
+- [x] README corrigido, `.env.example`, `CLAUDE.md`, `.gitignore` a aceitar testes e
       documentação, `current_task.md` removido.
 
 **Pronto quando:** seguindo só o README, a app abre e responde sobre o joelho.
+
+**Resultado:** cumprido em modo local, a partir de um clone limpo e só com o README.
+Falta confirmar respostas e pesquisa no modo Gemini, que exige uma chave.
+
+O ensaio com `llama3.1` deu trabalho para a fase 3:
+- "Estalei o joelho e está inchado" recebeu conselhos de descanso e gelo. O documento diz
+  que inchaço significativo deve ser visto em 24 a 48 horas, e a resposta não o disse.
+- A resposta juntou um pormenor que não está no documento (elevar "acima do coração").
+- Escreve em português do Brasil, e não de Portugal.
 
 ### Fase 2: refazer a base
 - [ ] Script que descarrega o ficheiro oficial do MedlinePlus e extrai só os resumos.
@@ -154,6 +163,7 @@ pergunta fora da base recebe "não sei".
 
 ### Fase 5: interface e privacidade
 - [ ] Sessões aleatórias, ocultação de dados, apagar histórico e avisos.
+- [ ] A app só acessível no próprio computador; hoje o Streamlit abre-a também à rede local.
 - [ ] Fontes visíveis por baixo de cada resposta e mensagem de emergência em destaque.
 
 **Pronto quando:** alguém que nunca viu o projeto percebe o que ele faz e não faz.
