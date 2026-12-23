@@ -1,0 +1,70 @@
+"""The format of a medical document: a header saying where it came from, then the text."""
+from dataclasses import asdict, dataclass, fields
+from datetime import date
+from pathlib import Path
+
+import yaml
+
+from src.errors import AppError
+
+
+@dataclass(frozen=True)
+class Document:
+    topic: str  # groups related documents, for example "knee"
+    title: str
+    source: str
+    url: str
+    license: str
+    language: str
+    retrieved_on: str
+    reviewed_by: str  # empty until a health professional checks this exact text
+    text: str
+
+
+OPTIONAL = {"reviewed_by"}
+
+
+def write_document(document: Document, path: Path) -> None:
+    header = asdict(document)
+    text = header.pop("text")
+    header = yaml.safe_dump(header, sort_keys=False, allow_unicode=True, width=1000)
+    Path(path).write_text(f"---\n{header}---\n\n{text}\n", encoding="utf-8")
+
+
+def read_document(path: Path) -> Document:
+    """Read a document, refusing it if we could not tell where its text came from."""
+    path = Path(path)
+    parts = path.read_text(encoding="utf-8").split("---\n", 2)
+    try:
+        header = yaml.safe_load(parts[1]) if len(parts) == 3 and not parts[0] else None
+    except yaml.YAMLError:
+        header = None
+    if not isinstance(header, dict):
+        raise AppError(f"{path.name} has no valid header saying where it came from.")
+
+    values = {field.name: str(header.get(field.name) or "").strip() for field in fields(Document)}
+    values["text"] = parts[2].strip()
+
+    for name, value in values.items():
+        if not value and name not in OPTIONAL:
+            raise AppError(f"{path.name} is missing '{name}'.")
+    if not values["url"].startswith("https://"):
+        raise AppError(f"{path.name} has an invalid 'url'. It must start with https://")
+    try:
+        date.fromisoformat(values["retrieved_on"])
+    except ValueError:
+        raise AppError(f"{path.name} has an invalid 'retrieved_on'. Use YYYY-MM-DD.") from None
+    return Document(**values)
+
+
+def sections(document: Document) -> list[tuple[str, str]]:
+    """Split the text by its '## ' titles. Text before the first one goes under the document title."""
+    result, title, lines = [], document.title, []
+    for line in document.text.splitlines() + ["## "]:
+        if line.startswith("## "):
+            if body := "\n".join(lines).strip():
+                result.append((title, body))
+            title, lines = line[3:].strip(), []
+        else:
+            lines.append(line)
+    return result
