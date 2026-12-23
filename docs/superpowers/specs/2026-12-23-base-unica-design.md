@@ -67,10 +67,10 @@ graph TD
 Um ficheiro por tema, com um cabeçalho que diz de onde veio:
 
 ```yaml
-titulo: Headaches
-fonte: <organização>
-url: <página original>
-licenca: <licença>
+titulo: Headache
+fonte: MedlinePlus, National Library of Medicine
+url: https://medlineplus.gov/headache.html
+licenca: domínio público (EUA)
 recolhido_em: 2026-12-23
 revisto_por: <nome, ou vazio>
 idioma: en
@@ -79,8 +79,12 @@ idioma: en
 - O texto é guardado **como está na fonte**. Nenhuma IA funde ou reescreve documentos.
 - Cada excerto guarda título, secção e URL. O índice é por secção, não por tamanho.
 - Um documento sem cabeçalho completo é recusado na ingestão.
-- Referências britânicas (999, 111, GP) são convertidas para 112, SNS 24 e médico de
-  família **na resposta**, não no documento.
+- Contactos de outros países (como o 911) são convertidos para 112 e SNS 24
+  **na resposta**, não no documento.
+- **Fonte principal: resumos do MedlinePlus**, da biblioteca nacional de medicina dos EUA.
+  São de domínio público, podem ser adaptados e citados, e vêm num ficheiro oficial
+  atualizado de terça a sábado, sem recolher páginas uma a uma. Há 1017 temas em
+  inglês e os 10 primeiros estão todos lá.
 - Primeiros 10 temas: joelho, costas, ombro, dor de cabeça, febre em adultos,
   constipação, garganta, tosse, diarreia e vómitos, indigestão.
 
@@ -118,9 +122,9 @@ commit próprio. Só se avança depois de a experimentar.
 **Pronto quando:** seguindo só o README, a app abre e responde sobre o joelho.
 
 ### Fase 2: refazer a base
-- [ ] Fechar a questão das fontes e licenças (secção 6).
+- [ ] Script que descarrega o ficheiro oficial do MedlinePlus e extrai só os resumos.
 - [ ] Definir e validar o formato dos documentos.
-- [ ] Recolher os 10 temas; o `knee.md` atual e o script que o gerou são substituídos.
+- [ ] Importar os 10 temas; o `knee.md` atual e o script que o gerou são substituídos.
 - [ ] Escrever as 50 perguntas de teste: 15 emergências, 20 com resposta na base,
       10 sem resposta, 5 de seguimento. Metade em português, metade em inglês.
 
@@ -155,7 +159,8 @@ pergunta fora da base recebe "não sei".
 **Pronto quando:** alguém que nunca viu o projeto percebe o que ele faz e não faz.
 
 ### Depois
-Mais temas em lotes de 10, sempre com novas perguntas de teste. Só então o caminho C.
+Mais temas em lotes, sempre com novas perguntas de teste. Importar os 1017 de uma vez seria
+fácil, mas ninguém saberia se as respostas são boas. Só então o caminho C.
 
 ## 5. Organização do código
 
@@ -177,20 +182,33 @@ tests/
 Mantêm-se Python, Streamlit, LangGraph, ChromaDB e SQLite. O problema não está neles.
 Mudar de modelo de pesquisa obriga a reindexar; a app avisa se o índice for de outro modelo.
 
-## 6. Riscos e questões em aberto
+## 6. Fontes e riscos
 
-1. **Fontes e licenças (decide-se antes da fase 2).** Segundo a pesquisa, os termos do
-   NHS permitem reutilizar mas não citar o NHS como fonte de texto adaptado ou
-   desatualizado. Uma resposta resumida ou traduzida por IA parece ser texto adaptado.
-   Falta ler os termos na origem.
-2. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
+1. **Fontes e licenças: decidido, com termos lidos a 2026-12-23.**
+
+   | Fonte | O que os termos dizem | Uso no medicAId |
+   |---|---|---|
+   | MedlinePlus, resumos | Domínio público; pedem que se indique a fonte | Fonte principal |
+   | MedlinePlus, enciclopédia A.D.A.M. e medicamentos | Com direitos de autor | Não usar |
+   | NHS | Pode adaptar-se, mas traduzir conta como adaptar, e nesse caso é proibido citar o NHS como fonte | Mais tarde, só como citação literal, com data e ligação, separada da resposta da IA |
+   | Mayo Clinic | Proíbe recolha automática | Retirar |
+
+   Os [termos do NHS](https://www.nhs.uk/our-policies/terms-and-conditions/) estão no
+   ponto 3.6 e os do [MedlinePlus](https://medlineplus.gov/about/using/usingcontent/)
+   numa página própria.
+2. **Os resumos do MedlinePlus são curtos.** Nos 10 temas vão de 87 palavras (garganta) a
+   779 (diarreia), por isso haverá mais "não sei" em perguntas de pormenor. A fase 4 mede
+   isso e diz se compensa juntar citações literais do NHS.
+3. **O modelo de pesquisa novo pode exigir atualizar bibliotecas.** Verifica-se logo no
+   início da fase 1.
+4. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
    ninguém da área reviu um documento.
-3. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
-4. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha
+5. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
+6. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha
    encontrada a usar a app passa a ser mais uma pergunta de teste.
 
 ## 7. Decisões que tomei e podem ser corrigidas
-Os 10 temas, só adultos, português e inglês como línguas testadas, contactos de Portugal,
+O MedlinePlus como única fonte de início, os 10 temas, só adultos, português e inglês como línguas testadas, contactos de Portugal,
 as metas da fase 4, os modelos escolhidos e a troca do ID por sessões aleatórias.
 
 ## 8. O que é preciso do Leonardo
