@@ -10,6 +10,7 @@ from src.errors import AppError
 ROOT = Path(__file__).resolve().parent.parent
 KNOWLEDGE_DIR = ROOT / "data" / "knowledge_base"
 TOPICS_FILE = ROOT / "data" / "topics.yaml"
+QUESTIONS_FILE = ROOT / "data" / "evaluation" / "questions.yaml"
 INDEX_DIR = ROOT / "data" / "chroma_db"
 DB_PATH = ROOT / "data" / "triage.db"
 
