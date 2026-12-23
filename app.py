@@ -1,10 +1,9 @@
 import streamlit as st
-import os
-from dotenv import load_dotenv
-from src.graph import app as workflow_app
-from src.tools.db_manager import get_patient_history
 
-load_dotenv()
+from src.config import load_settings
+from src.errors import AppError, user_message
+from src.graph import stream_answer
+from src.tools.db_manager import get_patient_history
 
 st.set_page_config(
     page_title="medicAId - AI Triage",
@@ -64,11 +63,15 @@ with st.sidebar:
     st.caption(f"System v1.0 | Connected as: **{user_id}**")
 
 
-
 st.title("medicAId 🩺")
 st.markdown(f"""
     **AI-Powered Orthopedic Triage System** *Hello, **{user_id}**. Describe your symptoms below.*
 """)
+
+try:
+    load_settings()
+except AppError as problem:
+    st.warning(str(problem))
 
 for message in st.session_state.messages:
     with st.chat_message(message["role"]):
@@ -82,23 +85,13 @@ if prompt := st.chat_input("How can I help you today?"):
 
     with st.chat_message("assistant"):
         try:
-            inputs = {
+            answer = st.write_stream(stream_answer({
                 "user_query": prompt,
                 "user_id": user_id,
                 "chat_history": st.session_state.messages,
-            }
-
-            # Streaming Response
-            # stream_mode="messages" yields (AIMessageChunk, metadata) tuples.
-            # We filter to specialist/fallback nodes to skip router JSON chunks.
-            def response_stream():
-                for chunk, metadata in workflow_app.stream(inputs, stream_mode="messages"):
-                    node = metadata.get("langgraph_node", "")
-                    if node in ("specialist", "fallback") and hasattr(chunk, "content") and chunk.content:
-                        yield chunk.content
-
-            response_text = st.write_stream(response_stream())
-            st.session_state.messages.append({"role": "assistant", "content": response_text})
-
-        except Exception as e:
-            st.error(f"System Error: {str(e)}")
+            }))
+            if not answer:
+                raise AppError("The AI service returned an empty answer. Please try again.")
+            st.session_state.messages.append({"role": "assistant", "content": answer})
+        except Exception as exc:
+            st.error(f"{user_message(exc)}\n\nIf this is urgent, do not wait for this app: call 112.")
