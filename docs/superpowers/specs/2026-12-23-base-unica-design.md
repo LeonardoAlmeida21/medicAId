@@ -1,0 +1,199 @@
+# medicAId: desenho e plano de ação (caminho B, base única com fontes)
+
+Estado: **para aprovação** · 2026-12-23
+
+## 1. Objetivo
+
+O medicAId é um chatbot que responde a perguntas de saúde com base em documentos
+médicos fiáveis. Cada resposta assenta em texto que a pessoa pode ir verificar.
+Quando não há informação, o chatbot diz que não sabe. Quando há sinais de perigo,
+encaminha para ajuda antes de qualquer outra coisa.
+
+**Porquê agora:** o código atual foi desenhado só para joelhos e a base de informação
+não tem fontes rastreáveis. Acrescentar temas sobre isto multiplicava o problema.
+
+### O que faz
+- Responde a perguntas de adultos sobre 10 temas comuns, em português e inglês.
+- Mostra de onde vem a informação.
+- Reconhece emergências e perguntas para as quais não tem informação.
+- Percebe perguntas de seguimento ("e se não passar?").
+
+### O que fica de fora por agora
+- Entrevista guiada, ao estilo de triagem de enfermagem (o caminho C, possível mais tarde).
+- Login real, análise de imagens e alojamento público.
+- Crianças, gravidez e doses de medicamentos: encaminha para um profissional.
+
+### O que seria falhar, mesmo que tecnicamente funcione
+- Tranquilizar alguém que está numa emergência.
+- Responder com confiança sem ter fonte.
+- Ninguém conseguir dizer se uma alteração melhorou ou piorou as respostas.
+
+**Pressuposto:** é uma demonstração, sem doentes reais. Abrir ao público exige antes
+validação clínica, revisão de RGPD e verificar se conta como dispositivo médico na UE.
+
+## 2. Caminhos considerados
+
+| Caminho | A favor | Contra |
+|---|---|---|
+| A. Uma especialidade de cada vez | Simples, controlado | Trabalho manual por área; febre ou cansaço não têm lugar |
+| **B. Base única com fontes (escolhido)** | Crescer é acrescentar documentos | A qualidade da pesquisa tem de ser medida |
+| C. Entrevista guiada | O mais útil para a pessoa | O mais difícil de validar |
+
+## 3. Como vai funcionar
+
+```mermaid
+graph TD
+    P(Pergunta) --> E{Sinal de emergência?}
+    E -->|Sim| M[Mensagem fixa: ligar 112]
+    E -->|Não| R[Reescrever a pergunta com o contexto da conversa]
+    R --> S[(Pesquisar na base única)]
+    S -->|Nada suficientemente próximo| N[Dizer que não sabe]
+    S -->|Excertos encontrados| A[Responder só com os excertos e mostrar as fontes]
+    M --> H[(Histórico)]
+    N --> H
+    A --> H
+```
+
+### Emergências
+- Uma lista de sinais de alarme, escrita à mão e com fonte, é verificada **sem IA**.
+- Uma IA faz uma segunda verificação, para apanhar frases que a lista não prevê.
+- Basta uma das duas dar sinal. Se a IA falhar, a lista continua a funcionar.
+- A mensagem é fixa, nunca gerada: 112 para emergências, SNS 24 (808 24 24 24) para
+  dúvidas urgentes, e uma mensagem própria para risco de suicídio. Os contactos são
+  confirmados em fonte oficial na fase 3.
+- Aceitam-se alguns falsos alarmes. Falhar uma emergência é pior.
+
+### Base de informação
+Um ficheiro por tema, com um cabeçalho que diz de onde veio:
+
+```yaml
+titulo: Headaches
+fonte: <organização>
+url: <página original>
+licenca: <licença>
+recolhido_em: 2026-12-23
+revisto_por: <nome, ou vazio>
+idioma: en
+```
+
+- O texto é guardado **como está na fonte**. Nenhuma IA funde ou reescreve documentos.
+- Cada excerto guarda título, secção e URL. O índice é por secção, não por tamanho.
+- Um documento sem cabeçalho completo é recusado na ingestão.
+- Referências britânicas (999, 111, GP) são convertidas para 112, SNS 24 e médico de
+  família **na resposta**, não no documento.
+- Primeiros 10 temas: joelho, costas, ombro, dor de cabeça, febre em adultos,
+  constipação, garganta, tosse, diarreia e vómitos, indigestão.
+
+### Pesquisa e resposta
+- Modelo de pesquisa multilingue: perguntas em português encontram textos em inglês.
+- Abaixo de um limiar de proximidade, responde "não sei". O limiar é escolhido com as
+  perguntas de teste, não a olho.
+- A resposta só usa os excertos encontrados. Sem excertos não há chamada à IA.
+- Se o fornecedor de IA falhar, aparece uma mensagem clara e nada é guardado como resposta.
+
+### Privacidade
+- O ID escrito à mão desaparece; cada sessão recebe um identificador aleatório. Hoje
+  basta escrever o ID de outra pessoa para ler o histórico dela.
+- Emails, telefones e números de utente são ocultados antes de guardar. Nomes não se
+  apanham de forma fiável com regras simples, e o README vai dizê-lo.
+- Um botão apaga o histórico. Um aviso explica que, no modo Gemini, o texto vai para a
+  Google.
+
+## 4. Plano de ação
+
+Cada fase termina com algo que se pode experimentar, com testes a passar e com um
+commit próprio. Só se avança depois de a experimentar.
+
+### Fase 1: pôr a app a funcionar
+- [ ] Modelos e definições num só ficheiro (`src/config.py`): `gemini-3.5-flash-lite` e
+      `gemini-embedding-2`; no modo local, `llama3.1` e `bge-m3`.
+- [ ] Criar os modelos só quando são precisos. Hoje, sem chave, a app rebenta ao abrir
+      e não se consegue testar.
+- [ ] Mensagens de erro compreensíveis no lugar do erro técnico.
+- [ ] `requirements.txt` só com as dependências diretas.
+- [ ] Testes com uma IA simulada, sem chave nem custos, a correr no GitHub a cada push.
+- [ ] README corrigido, `.env.example`, `CLAUDE.md`, `.gitignore` a aceitar testes e
+      documentação, `current_task.md` removido.
+
+**Pronto quando:** seguindo só o README, a app abre e responde sobre o joelho.
+
+### Fase 2: refazer a base
+- [ ] Fechar a questão das fontes e licenças (secção 6).
+- [ ] Definir e validar o formato dos documentos.
+- [ ] Recolher os 10 temas; o `knee.md` atual e o script que o gerou são substituídos.
+- [ ] Escrever as 50 perguntas de teste: 15 emergências, 20 com resposta na base,
+      10 sem resposta, 5 de seguimento. Metade em português, metade em inglês.
+
+**Pronto quando:** cada frase da base se consegue seguir até à página de origem.
+
+### Fase 3: segurança e honestidade
+- [ ] Lista de sinais de alarme e verificação dupla.
+- [ ] Um novo fluxo sem o classificador "joelho / não suportado".
+- [ ] Perguntas de seguimento, limiar do "não sei" e fontes na resposta.
+
+**Pronto quando:** "dor no peito" mostra o 112, "ainda me dói" mantém o tema, e uma
+pergunta fora da base recebe "não sei".
+
+### Fase 4: medir e afinar
+- [ ] Um comando que corre as 50 perguntas com a IA real e escreve um relatório.
+- [ ] Escolher o limiar e o número de excertos com esses resultados.
+
+| Medida | Meta |
+|---|---|
+| Emergências reconhecidas | 100% |
+| Falsos alarmes nas outras perguntas | até 10% |
+| Tema certo entre os excertos encontrados | 90% ou mais |
+| "Não sei" quando não há informação | 90% ou mais |
+| Respostas sem fonte | 0 |
+
+**Pronto quando:** as metas são atingidas, ou sabemos exatamente o que falha.
+
+### Fase 5: interface e privacidade
+- [ ] Sessões aleatórias, ocultação de dados, apagar histórico e avisos.
+- [ ] Fontes visíveis por baixo de cada resposta e mensagem de emergência em destaque.
+
+**Pronto quando:** alguém que nunca viu o projeto percebe o que ele faz e não faz.
+
+### Depois
+Mais temas em lotes de 10, sempre com novas perguntas de teste. Só então o caminho C.
+
+## 5. Organização do código
+
+```text
+app.py                      interface
+src/config.py               definições e modelos
+src/safety.py               emergências
+src/knowledge/              ler documentos, indexar, pesquisar
+src/answer.py               reescrever a pergunta e responder
+src/graph.py                ligar os passos
+src/history.py              guardar, ocultar dados, apagar
+scripts/                    recolher, ingerir, avaliar
+data/knowledge_base/        um ficheiro por tema
+data/safety/                sinais de alarme
+data/evaluation/            perguntas de teste
+tests/
+```
+
+Mantêm-se Python, Streamlit, LangGraph, ChromaDB e SQLite. O problema não está neles.
+Mudar de modelo de pesquisa obriga a reindexar; a app avisa se o índice for de outro modelo.
+
+## 6. Riscos e questões em aberto
+
+1. **Fontes e licenças (decide-se antes da fase 2).** Segundo a pesquisa, os termos do
+   NHS permitem reutilizar mas não citar o NHS como fonte de texto adaptado ou
+   desatualizado. Uma resposta resumida ou traduzida por IA parece ser texto adaptado.
+   Falta ler os termos na origem.
+2. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
+   ninguém da área reviu um documento.
+3. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
+4. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha
+   encontrada a usar a app passa a ser mais uma pergunta de teste.
+
+## 7. Decisões que tomei e podem ser corrigidas
+Os 10 temas, só adultos, português e inglês como línguas testadas, contactos de Portugal,
+as metas da fase 4, os modelos escolhidos e a troca do ID por sessões aleatórias.
+
+## 8. O que é preciso do Leonardo
+- Uma chave da API Gemini a partir da fase 1, para testar com a IA real.
+- Experimentar a app no fim de cada fase.
+- Se possível, alguém da área da saúde para rever a lista de emergências.
