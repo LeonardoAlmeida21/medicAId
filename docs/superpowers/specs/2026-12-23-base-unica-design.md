@@ -201,10 +201,15 @@ Mudar de modelo de pesquisa obriga a reindexar; a app avisa se o índice for de 
    isso e diz se compensa juntar citações literais do NHS.
 3. **O modelo de pesquisa novo pode exigir atualizar bibliotecas.** Verifica-se logo no
    início da fase 1.
-4. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
+4. **Um limiar simples pode não chegar para o "não sei".** Num ensaio com 14 perguntas em
+   português e o `bge-m3`, o tema certo ficou em primeiro em 7 de 10 e nos dois primeiros
+   em 9 de 10. Mas uma pergunta sem resposta na base (mancha na pele, 0,44) pontuou acima
+   de uma com resposta (enfartado, 0,40). A fase 3 junta uma verificação pela IA de que
+   os excertos respondem mesmo à pergunta.
+5. **Conteúdo clínico sem revisão.** O campo `revisto_por` existe para ficar visível que
    ninguém da área reviu um documento.
-5. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
-6. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha
+6. **Modelos descontinuados.** Já aconteceu uma vez. Ficam num só ficheiro.
+7. **Perguntas de teste escritas por nós** não representam todas as pessoas. Cada falha
    encontrada a usar a app passa a ser mais uma pergunta de teste.
 
 ## 7. Decisões que tomei e podem ser corrigidas
@@ -212,6 +217,7 @@ O MedlinePlus como única fonte de início, os 10 temas, só adultos, português
 as metas da fase 4, os modelos escolhidos e a troca do ID por sessões aleatórias.
 
 ## 8. O que é preciso do Leonardo
-- Uma chave da API Gemini a partir da fase 1, para testar com a IA real.
+- Nada para desenvolver e testar: usa-se IA simulada e modelos locais (Ollama).
+  Uma chave Gemini só é precisa para confirmar que o modo Gemini funciona.
 - Experimentar a app no fim de cada fase.
 - Se possível, alguém da área da saúde para rever a lista de emergências.
