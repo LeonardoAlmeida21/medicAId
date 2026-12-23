@@ -1,75 +1,45 @@
-import os
-import glob
-import shutil
-import logging
-from dotenv import load_dotenv
+"""Reads the medical documents and builds the search index.
+
+Run from the project folder: python -m scripts.ingest
+"""
+import sys
+from pathlib import Path
 
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
-from langchain_chroma import Chroma
 
-load_dotenv()
+from src import config
+from src.errors import AppError, user_message
+from src.tools.rag import build_index
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
-logger = logging.getLogger(__name__)
-
-data_path = "data/knowledge_base"  # md files location
-db_path = "data/chroma_db"         # database location
+HEADERS = [("#", "section"), ("##", "subsection"), ("###", "topic")]
 
 
-def ingest_data():
-    # Search for md files in knowledge base
-    md_files = glob.glob(os.path.join(data_path, "*.md"))
-    if not md_files:
-        logger.error(f"No .md files found in '{data_path}'. Run 'python -m utils.build_knowledge' first.")
-        return
+def load_chunks(folder: Path) -> tuple[list[str], list[dict]]:
+    """Split every .md file by section. Each part keeps its title and its file name."""
+    files = sorted(Path(folder).glob("*.md"))
+    if not files:
+        raise AppError(f"No .md files found in {folder}.")
 
-    logger.info(f"Files found: {[os.path.basename(x) for x in md_files]}")
+    # The titles carry the urgency ("EMERGENCY", "SELF-CARE"), so they stay in the text.
+    by_section = MarkdownHeaderTextSplitter(HEADERS, strip_headers=False)
+    by_size = RecursiveCharacterTextSplitter(chunk_size=1000, chunk_overlap=100)
 
-    all_splits = []
+    texts, metadatas = [], []
+    for file in files:
+        sections = by_section.split_text(file.read_text(encoding="utf-8"))
+        for part in by_size.split_documents(sections):
+            texts.append(part.page_content)
+            metadatas.append({"source": file.stem})
+    return texts, metadatas
 
-    for file_path in md_files:
-        filename = os.path.basename(file_path)
-        with open(file_path, "r", encoding="utf-8") as f:
-            text = f.read()
 
-        headers_to_split_on = [
-            ("#", "Category"),       # Ex: EMERGENCY, SELF-CARE
-            ("##", "Sub-Category"),
-            ("###", "Topic"),
-        ]
-
-        markdown_splitter = MarkdownHeaderTextSplitter(headers_to_split_on=headers_to_split_on)
-        md_header_splits = markdown_splitter.split_text(text)
-
-        for split in md_header_splits:
-            split.metadata["source"] = filename.replace(".md", "")
-        all_splits.extend(md_header_splits)
-
-    text_splitter = RecursiveCharacterTextSplitter(
-        chunk_size=1000,
-        chunk_overlap=100,
-    )
-
-    final_docs = text_splitter.split_documents(all_splits)
-    logger.info(f"Generated {len(final_docs)} chunk(s).")
-
-    # Clear old database to avoid duplicates on re-runs
-    if os.path.exists(db_path):
-        shutil.rmtree(db_path)
-        logger.info(f"Removed old ChromaDB at '{db_path}'.")
-
-    # Use the shared embeddings factory (supports GEMINI and OLLAMA via AI_PROVIDER env var)
-    from src.tools.rag import get_embeddings
-    embeddings = get_embeddings()
-
-    Chroma.from_documents(
-        documents=final_docs,
-        embedding=embeddings,
-        persist_directory=db_path,
-    )
-
-    logger.info(f"✅ ChromaDB ready at '{db_path}' with {len(final_docs)} chunk(s).")
+def ingest_data() -> int:
+    return build_index(*load_chunks(config.KNOWLEDGE_DIR))
 
 
 if __name__ == "__main__":
-    ingest_data()
+    try:
+        print(f"Done: {ingest_data()} parts of the medical documents are ready to search.")
+    except Exception as exc:
+        print(user_message(exc), file=sys.stderr)
+        sys.exit(1)

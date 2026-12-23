@@ -39,3 +39,8 @@ def test_unknown_problems_do_not_leak_technical_details():
     message = user_message(RuntimeError("secret stack detail"))
     assert "secret" not in message
     assert message
+
+
+def test_unknown_problems_are_logged_for_the_developer(caplog):
+    user_message(RuntimeError("secret stack detail"))
+    assert "secret stack detail" in caplog.text

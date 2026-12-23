@@ -1,51 +1,58 @@
-import os
-import logging
-from langchain_chroma import Chroma
-from langchain_google_genai import GoogleGenerativeAIEmbeddings
-from langchain_ollama import OllamaEmbeddings
-from dotenv import load_dotenv
+"""Stores the medical documents and finds the parts that match a question."""
+import chromadb
+from chromadb.config import Settings as ChromaSettings
+from chromadb.errors import NotFoundError
 
-load_dotenv()
+from src import config
+from src.errors import AppError
+from src.tools.llm_factory import get_embeddings
 
-logger = logging.getLogger(__name__)
 
-db_path = "data/chroma_db"
-
-def get_embeddings():
-    """Returns the correct embedding model based on AI_PROVIDER env var."""
-    ai_provider = os.getenv("AI_PROVIDER", "GEMINI")
-    if ai_provider == "OLLAMA":
-        return OllamaEmbeddings(model="nomic-embed-text")
-    else:
-        google_api_key = os.getenv("GOOGLE_API_KEY")
-        if not google_api_key:
-            raise ValueError("GOOGLE_API_KEY not found for GEMINI embeddings.")
-        return GoogleGenerativeAIEmbeddings(
-            model="models/text-embedding-004",
-            google_api_key=google_api_key
-        )
-
-def retrieve_context(query: str, k: int = 3) -> str:
-    embeddings = get_embeddings()
-    vector_db = Chroma(
-        persist_directory=db_path,
-        embedding_function=embeddings
+def _client():
+    return chromadb.PersistentClient(
+        path=str(config.INDEX_DIR),
+        settings=ChromaSettings(anonymized_telemetry=False),
     )
 
-    # k = 3 means the 3 most relevant chunks will be obtained
-    results = vector_db.similarity_search(query, k=k)
 
-    formatted_docs = []
-    for doc in results:
-        source = doc.metadata.get("source", "Unknown")
-        content = doc.page_content
-        formatted_docs.append(f"SOURCE: {source}\nCONTENT: {content}")
-    
-    # help LLM visualize info
-    context_text = "\n\n---\n\n".join(formatted_docs)
-    return context_text
+def _collection_name() -> str:
+    # Vectors from different models cannot be compared, so each model has its own index.
+    return config.load_settings().embedding_model
 
-if __name__ == "__main__":
-    # only serves to test if the file works individually 
-    print(retrieve_context("ACL injury"))
 
+def build_index(texts: list[str], metadatas: list[dict]) -> int:
+    """Replace the index with these texts and return how many were stored."""
+    # Compute everything first: if the AI service fails, the old index is still intact.
+    vectors = get_embeddings().embed_documents(texts)
+
+    client, name = _client(), _collection_name()
+    try:
+        client.delete_collection(name)
+    except NotFoundError:
+        pass
+    collection = client.create_collection(name, configuration={"hnsw": {"space": "cosine"}})
+    collection.add(
+        ids=[str(i) for i in range(len(texts))],
+        documents=texts,
+        metadatas=metadatas,
+        embeddings=vectors,
+    )
+    return len(texts)
+
+
+def retrieve_context(query: str, k: int = 3) -> str:
+    """Return the k closest parts of the documents, ready to give to the model."""
+    try:
+        if not config.INDEX_DIR.exists():
+            raise NotFoundError("no index yet")
+        collection = _client().get_collection(_collection_name())
+    except NotFoundError:
+        raise AppError(
+            "The medical documents are not ready for this AI model. Run: python -m scripts.ingest"
+        ) from None
+
+    found = collection.query(query_embeddings=[get_embeddings().embed_query(query)], n_results=k)
+    return "\n\n---\n\n".join(
+        f"SOURCE: {metadata['source']}\nCONTENT: {text}"
+        for text, metadata in zip(found["documents"][0], found["metadatas"][0])
+    )

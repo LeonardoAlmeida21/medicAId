@@ -1,4 +1,6 @@
 """Turns technical failures into messages a person can act on."""
+import logging
+
 import httpx
 import ollama
 from google.genai.errors import APIError
@@ -10,6 +12,8 @@ from langchain_core.exceptions import (
     ModelRateLimitError,
     ModelTimeoutError,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -37,4 +41,5 @@ def user_message(exc: Exception) -> str:
         return "The AI model is not available. It may have been retired: check the names in src/config.py."
     if isinstance(exc, (ModelConnectionError, ModelTimeoutError, httpx.TransportError, ConnectionError)):
         return "Could not reach the AI service. Check your internet connection or, in local mode, that Ollama is running."
+    logger.error("Unexpected error", exc_info=exc)
     return "Something went wrong. The details are in the terminal where the app is running."
