@@ -1,117 +1,83 @@
-import logging
-from typing import TypedDict, Annotated, Union
-from langgraph.graph import StateGraph, END
-from langchain_core.prompts import ChatPromptTemplate
+"""Connects the steps: classify the question, then answer it or explain the limits."""
+from collections.abc import Iterator
+from typing import TypedDict
+
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langgraph.graph import END, StateGraph
+
 from src.agents.router import route_query
 from src.agents.specialists import generate_diagnosis
 from src.tools.db_manager import log_interaction
 from src.tools.llm_factory import get_llm
 
-logger = logging.getLogger(__name__)
+SUPPORTED_INTENTS = ["KNEE"]
+
+fallback_system_prompt = """
+You are the polite customer service layer of 'medicAId'.
+Your job is to generate a short, friendly message in the target language.
+
+RULES:
+1. Language: Answer strictly in {language}.
+2. Tone: Professional and helpful.
+
+SCENARIOS:
+- If Intent is 'GREETING': Say hello, identify yourself as medicAId, and ask about knee symptoms.
+- If Intent is 'UNSUPPORTED' or 'BACK': Apologize, say you currently only specialize in Knee issues, and suggest seeing a doctor for other problems.
+"""
 
 
-supported_intends = ["KNEE"]
+class AgentState(TypedDict, total=False):
+    user_id: str
+    user_query: str
+    chat_history: list
+    classification: str  # KNEE, BACK, UNSUPPORTED or GREETING
+    language: str  # for example EN or PT
+    final_response: str
 
-fallback_llm = get_llm(temperature=0.3, json_mode=False)
-
-class AgentState(TypedDict):
-    user_id : str #user id 
-    user_query : str  #user input
-    chat_history: list 
-    classification: str # knee, unsupported, greeting 
-    language: str # english for example 
-    final_response: str #output shown in UI
-
-#Define nodes
 
 def router_node(state: AgentState):
-    
-    result = route_query(state['user_query'])
-    logger.debug(f"Router result: {result}")
+    return route_query(state["user_query"])
 
-    #update router with its findings
-    return{
-        "classification": result["classification"],
-        "language": result["language"]
-    }
 
 def specialist_node(state: AgentState):
-    chat_history = state.get("chat_history", [])
-    response = generate_diagnosis(state["user_query"], state["language"], chat_history=chat_history)
-    user_id = state.get("user_id", "guest")
-    log_interaction(user_id, state["user_query"], state["classification"], response)
-    return {"final_response": response}
+    response = generate_diagnosis(state["user_query"], state["language"], state.get("chat_history"))
+    return _save(state, response)
+
 
 def fallback_node(state: AgentState):
-
-    lang = state.get("language", "EN")  #in case of a bug dictionary gets this values
-    intent = state.get("classification", "unsupported")
-
-    system_prompt = """
-    You are the polite customer service layer of 'medicAId'.
-    Your job is to generate a short, friendly message in the target language.
-    
-    RULES:
-    1. Language: Answer strictly in {language}.
-    2. Tone: Professional and helpful.
-    
-    SCENARIOS:
-    - If Intent is 'GREETING': Say hello, identify yourself as medicAId, and ask about knee symptoms.
-    - If Intent is 'UNSUPPORTED' or 'BACK': Apologize, say you currently only specialize in Knee issues, and suggest seeing a doctor for other problems.
-    """
-
     prompt = ChatPromptTemplate.from_messages([
-        ("system", system_prompt),
+        ("system", fallback_system_prompt),
         ("human", "Intent: {intent}. Generate the message."),
     ])
-    
-    chain = prompt | fallback_llm | StrOutputParser()
-    
-    # Generate the message
-    msg = chain.invoke({"intent": intent, "language": lang})
+    chain = prompt | get_llm(temperature=0.3) | StrOutputParser()
+    response = chain.invoke({"intent": state["classification"], "language": state["language"]})
+    return _save(state, response)
 
-    user_id = state.get("user_id", "guest")
-    log_interaction(user_id, state['user_query'], intent, msg)
-            
-    return {"final_response": msg}
+
+def _save(state: AgentState, response: str):
+    log_interaction(state.get("user_id", "guest"), state["user_query"], state["classification"], response)
+    return {"final_response": response}
+
+
+def decide_next_step(state: AgentState) -> str:
+    return "specialist" if state["classification"] in SUPPORTED_INTENTS else "fallback"
+
 
 workflow = StateGraph(AgentState)
-
 workflow.add_node("router", router_node)
-workflow.add_node("fallback", fallback_node)
 workflow.add_node("specialist", specialist_node)
-
+workflow.add_node("fallback", fallback_node)
 workflow.set_entry_point("router")
-
-def decide_next_step(state:AgentState):
-    intent = state["classification"]
-
-    if intent in supported_intends:
-        return "specialist"
-    return "fallback"
-
-workflow.add_conditional_edges(
-    "router",
-    decide_next_step,
-    {"specialist": "specialist",
-     "fallback": "fallback"
-     }
-)
-
+workflow.add_conditional_edges("router", decide_next_step, ["specialist", "fallback"])
 workflow.add_edge("specialist", END)
 workflow.add_edge("fallback", END)
+app = workflow.compile()
 
-app=workflow.compile()
 
-#TEST
-if __name__ == "__main__":
-    # Test 1: Supported (Knee)
-    print(f"\nSimulation 1: 'My knee hurts'")
-    answer1 = app.invoke({"user_query": "My knee hurts"})
-    print(f"Answer: {answer1.get("final_response")}")
-
-    # Test 2: Unsupported
-    print(f"\nSimulation 3: 'Hello'")
-    answer2 = app.invoke({"user_query": "Hello"})
-    print(f"Answer: {answer2.get("final_response")}")
+def stream_answer(inputs: dict) -> Iterator[str]:
+    """Yield the answer as it is written, without the router's internal JSON."""
+    for chunk, metadata in app.stream(inputs, stream_mode="messages"):
+        # .text also covers models that reply with a list of blocks instead of a string.
+        if metadata.get("langgraph_node") in ("specialist", "fallback") and chunk.text:
+            yield chunk.text

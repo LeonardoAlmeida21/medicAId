@@ -1,23 +1,18 @@
-import sqlite3
-import os
+"""Keeps a record of every question and answer."""
 import logging
-from datetime import datetime
+import sqlite3
+from contextlib import closing
+
+from src import config
 
 logger = logging.getLogger(__name__)
 
-db_folder = "data"
-db_name = "triage.db"
-db_path = os.path.join(db_folder, db_name)
 
-def init_db():
-
-    if not os.path.exists(db_folder):
-        os.makedirs(db_folder)
-
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-
-    cursor.execute('''
+def _connect() -> sqlite3.Connection:
+    """Open the database, creating it the first time it is needed."""
+    config.DB_PATH.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(config.DB_PATH)
+    conn.execute("""
         CREATE TABLE IF NOT EXISTS interactions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id TEXT NOT NULL,
@@ -26,56 +21,27 @@ def init_db():
             intent TEXT,
             bot_response TEXT
         )
-    ''')
+    """)
+    return conn
 
-    conn.commit()
-    conn.close()
-    logger.info(f'Database initialized at {db_path}')
 
-# Auto-initialize the database when the module is imported
-init_db()
-
-def log_interaction(user_id: str, query: str, intent:str , response:str):
+def log_interaction(user_id: str, query: str, intent: str, response: str) -> None:
+    # A failed record must not hide the answer from the person.
     try:
-        conn = sqlite3.connect(db_path)
-        cursor = conn.cursor()
+        with closing(_connect()) as conn, conn:
+            conn.execute(
+                "INSERT INTO interactions (user_id, user_query, intent, bot_response) VALUES (?, ?, ?, ?)",
+                (user_id, query, intent, response),
+            )
+    except sqlite3.Error:
+        logger.exception("Could not save the interaction")
 
-        cursor.execute('''
-            INSERT INTO interactions (user_id, user_query, intent, bot_response)
-            VALUES (?, ?, ?, ?)
-        ''', (user_id, query, intent, response))
 
-        conn.commit()
-        conn.close()
-    except Exception as e:
-        logger.error(f"Database error: {e}")
-
-def get_patient_history (user_id: str, limit: int = 5): # gets last 5 interactions
-    conn = sqlite3.connect(db_path)
-    cursor = conn.cursor()
-
-    cursor.execute('''
-        SELECT timestamp, user_query, bot_response 
-        FROM interactions 
-        WHERE user_id = ? 
-        ORDER BY id DESC 
-        LIMIT ?
-    ''', (user_id, limit))
-
-    rows = cursor.fetchall()
-    conn.close()
-    return rows
-
-# test
-if __name__ == "__main__":
-    
-    init_db()
-    
-    # 2. Simulate a log
-    log_interaction("user_123", "My knee hurts", "KNEE", "Apply ice.")
-    
-    # 3. Read back    
-    history = get_patient_history("user_123")
-    for row in history:
-        print(f"{row[0]} | Q: {row[1]} | A: {row[2]}")
-
+def get_patient_history(user_id: str, limit: int = 5) -> list[tuple]:
+    """Return (timestamp, question, answer), newest first."""
+    with closing(_connect()) as conn:
+        return conn.execute(
+            "SELECT timestamp, user_query, bot_response FROM interactions "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT ?",
+            (user_id, limit),
+        ).fetchall()

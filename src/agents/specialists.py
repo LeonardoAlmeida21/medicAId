@@ -1,24 +1,9 @@
-import os
-import logging
-from langchain_core.prompts import ChatPromptTemplate
+"""Answers knee questions using only the medical documents."""
 from langchain_core.output_parsers import StrOutputParser
-
-logger = logging.getLogger(__name__)
-
-# Import the memory tool created earlier
-# Note: 'src.tools.rag' assumes you run the script from the project root via 'python -m ...'
-# But for direct testing, let's import with try/except for convenience
-try:
-    from src.tools.rag import retrieve_context
-except ImportError:
-    # Hack para quando corres o ficheiro diretamente dentro da pasta agents
-    import sys
-    sys.path.append(os.path.join(os.path.dirname(__file__), '../../'))
-    from src.tools.rag import retrieve_context
+from langchain_core.prompts import ChatPromptTemplate
 
 from src.tools.llm_factory import get_llm
-
-llm = get_llm(temperature=0.3, json_mode=False)
+from src.tools.rag import retrieve_context
 
 specialist_system_prompt = """
 You are Dr. medicAId, a virtual medical assistant for an health company.
@@ -47,51 +32,19 @@ STRUCTURE OF RESPONSE:
 """
 
 
-def generate_diagnosis (user_query: str, language: str, chat_history: list =[]):
-    # get context, search db using user's query
-    context_text = retrieve_context(user_query)
-    if not context_text:
-        logger.warning("No relevant clinical info was found for query: %s", user_query)
-        context_text = "No relevant clinical protocols found for this query."
-
-    history_text = ""
-    for msg in chat_history:
-        role = msg.get("role", "unknown")
-        content = msg.get("content", "")
-        history_text += f"{role.upper()}: {content}\n"
-
+def generate_diagnosis(user_query: str, language: str, chat_history: list | None = None) -> str:
+    history = "\n".join(
+        f"{message.get('role', 'unknown').upper()}: {message.get('content', '')}"
+        for message in chat_history or []
+    )
     prompt = ChatPromptTemplate.from_messages([
         ("system", specialist_system_prompt),
         ("human", "Patient says: {query}"),
     ])
-
-    chain = prompt | llm | StrOutputParser()
-
-    try:
-        logger.debug("medicAId is thinking...")
-        response = chain.invoke({
-            "query": user_query,
-            "context": context_text,
-            "language": language,
-            "history" : history_text
-        })
-        return response
-    except Exception as e:
-        return f"Error generating diagnosis: {e}"
-    
-
-if __name__ == "__main__":
-    # Test: User complains about knee
-    user_input = "My knee hurts a bit after playing football."
-    test_language = "EN"
-    
-    print(f"User: {user_input}")
-    print("-" * 40)
-    
-    answer = generate_diagnosis(user_input, language= test_language)
-    
-    print("-" * 40)
-    print("Answer:\n")
-    print(answer)
-
-    
+    chain = prompt | get_llm(temperature=0.3) | StrOutputParser()
+    return chain.invoke({
+        "query": user_query,
+        "context": retrieve_context(user_query),
+        "language": language,
+        "history": history,
+    })
