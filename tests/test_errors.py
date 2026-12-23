@@ -1,0 +1,41 @@
+import httpx
+import ollama
+import pytest
+from google.genai.errors import ClientError
+from langchain_core.exceptions import (
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelRateLimitError,
+)
+
+from src.errors import AppError, user_message
+
+
+def google_error(code, message):
+    return ClientError(code, {"error": {"code": code, "message": message, "status": "X"}})
+
+
+@pytest.mark.parametrize(
+    "error, expected",
+    [
+        (AppError("Run the ingest step."), "Run the ingest step."),
+        # Google reports a bad key as a generic "invalid request".
+        (ModelInvalidRequestError("400 API key not valid. Please pass a valid API key."), "GOOGLE_API_KEY"),
+        (google_error(400, "API key not valid. Please pass a valid API key."), "GOOGLE_API_KEY"),
+        (google_error(429, "quota"), "limit"),
+        (ModelRateLimitError("quota"), "limit"),
+        (google_error(404, "no such model"), "src/config.py"),
+        (ModelNotFoundError("no such model"), "src/config.py"),
+        (httpx.ConnectError("refused"), "reach"),
+        (ConnectionError("Failed to connect to Ollama"), "reach"),
+        (ollama.ResponseError('model "bge-m3" not found', 404), "ollama pull"),
+    ],
+)
+def test_known_problems_say_what_to_do(error, expected):
+    assert expected in user_message(error)
+
+
+def test_unknown_problems_do_not_leak_technical_details():
+    message = user_message(RuntimeError("secret stack detail"))
+    assert "secret" not in message
+    assert message

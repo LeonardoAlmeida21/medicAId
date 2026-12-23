@@ -1,0 +1,46 @@
+"""Every setting in one place. When a provider retires a model, change it here."""
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+from src.errors import AppError
+
+ROOT = Path(__file__).resolve().parent.parent
+KNOWLEDGE_DIR = ROOT / "data" / "knowledge_base"
+INDEX_DIR = ROOT / "data" / "chroma_db"
+DB_PATH = ROOT / "data" / "triage.db"
+
+# provider: (model that writes answers, model that searches the documents)
+MODELS = {
+    "GEMINI": ("gemini-3.5-flash-lite", "gemini-embedding-2"),
+    "OLLAMA": ("llama3.1", "bge-m3"),
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    provider: str
+    chat_model: str
+    embedding_model: str
+    google_api_key: str = ""
+
+
+def load_settings() -> Settings:
+    """Read the .env file and check it, explaining what to fix if something is wrong."""
+    load_dotenv(ROOT / ".env")
+
+    provider = os.getenv("AI_PROVIDER", "").strip().upper() or "GEMINI"
+    if provider not in MODELS:
+        raise AppError(f"AI_PROVIDER is '{provider}' in your .env file. Use GEMINI or OLLAMA.")
+
+    api_key = os.getenv("GOOGLE_API_KEY", "").strip()
+    if provider == "GEMINI" and not api_key:
+        raise AppError(
+            "GOOGLE_API_KEY is missing from your .env file. "
+            "Add it, or set AI_PROVIDER=OLLAMA to run without a key."
+        )
+
+    chat_model, embedding_model = MODELS[provider]
+    return Settings(provider, chat_model, embedding_model, api_key)

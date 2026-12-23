@@ -6,6 +6,10 @@
 # Files in root
 !app.py
 !requirements.txt
+!requirements-dev.txt
+!pytest.ini
+!CLAUDE.md
+!.env.example
 !README.md
 !.gitignore
 
@@ -21,6 +25,14 @@
 # SCRIPTS Folder (Ingestion)
 !scripts/
 !scripts/**
+
+# Tests, documentation and GitHub automation
+!tests/
+!tests/**
+!docs/
+!docs/**
+!.github/
+!.github/**
 
 # DATA Folder (Only Markdown files, no databases)
 !data/

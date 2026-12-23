@@ -1,21 +1,64 @@
-import os
-from dotenv import load_dotenv
+"""Creates the AI models. Nothing is created until one of these functions is called."""
+from google import genai
+from google.genai import types
 from langchain_google_genai import ChatGoogleGenerativeAI
-from langchain_ollama import ChatOllama
+from langchain_ollama import ChatOllama, OllamaEmbeddings
+
+from src.config import load_settings
+from src.errors import AppError
+
 
 def get_llm(temperature: float = 0.3, json_mode: bool = False):
-    load_dotenv()
-    ai_provider = os.getenv("AI_PROVIDER", "GEMINI")
+    """The model that writes text."""
+    settings = load_settings()
+    if settings.provider == "OLLAMA":
+        return ChatOllama(
+            model=settings.chat_model,
+            temperature=temperature,
+            format="json" if json_mode else None,
+        )
+    return ChatGoogleGenerativeAI(
+        model=settings.chat_model,
+        temperature=temperature,
+        google_api_key=settings.google_api_key,
+    )
 
-    if ai_provider == "OLLAMA":
-        config = {"temperature": temperature}
-        if json_mode:
-            config["format"] = "json"
-        return ChatOllama(model="llama3.1", **config)
-    elif ai_provider == "GEMINI":
-        google_api_key = os.getenv("GOOGLE_API_KEY")
-        if not google_api_key:
-            raise ValueError("GOOGLE_API_KEY not found in environment variables.")
-        return ChatGoogleGenerativeAI(model="gemini-2.5-flash-lite", temperature=temperature, google_api_key=google_api_key)
-    else:
-        raise ValueError(f"Unsupported AI_PROVIDER: {ai_provider}")
+
+def get_embeddings():
+    """The model that turns text into vectors, used to search the documents."""
+    settings = load_settings()
+    if settings.provider == "OLLAMA":
+        return OllamaEmbeddings(model=settings.embedding_model)
+    return GeminiEmbeddings(genai.Client(api_key=settings.google_api_key), settings.embedding_model)
+
+
+class GeminiEmbeddings:
+    """Search vectors from gemini-embedding-2.
+
+    LangChain's own class always sends 'task_type', which this model does not
+    accept: it expects the task to be written in the text instead.
+    """
+
+    BATCH_SIZE = 100  # most texts Google accepts in one request
+
+    def __init__(self, client, model: str):
+        self.client = client
+        self.model = model
+
+    def embed_query(self, text: str) -> list[float]:
+        return self._embed([f"task: question answering | query: {text}"])[0]
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        labelled = [f"title: none | text: {text}" for text in texts]
+        vectors = []
+        for start in range(0, len(labelled), self.BATCH_SIZE):
+            vectors += self._embed(labelled[start : start + self.BATCH_SIZE])
+        return vectors
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
+        # One Content per text: otherwise the texts can be merged into a single vector.
+        contents = [types.Content(parts=[types.Part(text=text)]) for text in texts]
+        result = self.client.models.embed_content(model=self.model, contents=contents)
+        if len(result.embeddings) != len(texts):
+            raise AppError(f"{self.model} returned an unexpected number of results. Nothing was saved.")
+        return [list(embedding.values) for embedding in result.embeddings]
