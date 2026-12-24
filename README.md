@@ -26,7 +26,8 @@ relying on what an AI model happens to remember.
 - No warning list is complete, and no health professional has reviewed this one.
 - Each answer is checked for medicines, numbers and diagnoses that are not in the documents. Other
   invented advice and translation mistakes can still get through, mostly with the local model.
-- Answers have not been tested with Gemini yet.
+- The quality was measured with 50 questions that we wrote and also used to improve the app.
+  No health professional has reviewed the answers.
 - There is no login: anyone who types a patient ID sees that history. Do not enter real data.
 
 ## Install
@@ -45,7 +46,8 @@ cp .env.example .env          # Windows: copy .env.example .env
 Then open `.env` and choose one option:
 
 **A. Gemini.** Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and
-paste it after `GOOGLE_API_KEY=`. Your questions are sent to Google.
+paste it after `GOOGLE_API_KEY=`. Your questions are sent to Google. The free plan is enough to try
+the app.
 
 **B. Ollama.** Set `AI_PROVIDER=OLLAMA`, install [Ollama](https://ollama.com) and download
 the two models (about 6 GB). Without a graphics card, an answer can take a few minutes.
@@ -62,6 +64,9 @@ Prepare the medical documents. Repeat this if you change them or switch between 
 ```bash
 python -m scripts.ingest
 ```
+
+With Gemini's free plan this takes about a minute, because Google limits how much it accepts per
+minute. The result stays on your computer.
 
 Start the app:
 
@@ -101,7 +106,7 @@ graph TD
 |---|---|
 | `app.py` | The interface |
 | `src/` | Settings, AI models, search and conversation flow |
-| `scripts/` | Downloading and preparing the documents |
+| `scripts/` | Downloading and preparing the documents, and measuring quality |
 | `data/knowledge_base/` | The medical documents, with their origin |
 | `data/safety/` | Warning signs, and medicine names used to check answers |
 | `data/evaluation/` | 50 questions used to measure quality |
@@ -116,12 +121,27 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
+## Measure the quality
+
+This asks the 50 questions to the real AI and writes a report with every answer:
+
+```bash
+python -m scripts.evaluate
+```
+
+It takes about 15 minutes and 100 requests with Gemini. If it stops, run it again to continue.
+Use `--fresh` to start over, or `--only an-back-bed` to try one question.
+
+Last [result with Gemini](docs/evaluation/gemini-3.5-flash-lite.md): 15 of 15 emergencies
+recognised, no false alarms in 35 questions, 25 of 25 questions answered with sources, and
+"I don't know" or a refusal in the 10 that it should not answer.
+
 ## Roadmap
 
 1. ✅ A working foundation: current models, clear errors, automatic tests
 2. ✅ Ten common topics with traceable sources (MedlinePlus)
 3. ✅ Emergency check, all topics, and saying "I don't know" when there is no information
-4. Measured quality, using a fixed set of test questions
+4. ✅ Measured quality, using a fixed set of test questions
 5. Clearer interface and better privacy
 
 Source of the medical texts: MedlinePlus, National Library of Medicine. MedlinePlus does not

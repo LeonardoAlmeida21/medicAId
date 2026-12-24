@@ -198,8 +198,9 @@ pergunta fora da base recebe "não sei".
 - Cada resposta demora 2 a 3 minutos no modelo local, sem placa gráfica.
 
 ### Fase 4: medir e afinar
-- [ ] Um comando que corre as 50 perguntas com a IA real e escreve um relatório.
-- [ ] Escolher o limiar e o número de excertos com esses resultados.
+- [x] Um comando que corre as 50 perguntas com a IA real e escreve um relatório:
+      `python -m scripts.evaluate`.
+- [x] Escolher o limiar e o número de excertos com esses resultados.
 
 | Medida | Meta |
 |---|---|
@@ -210,6 +211,38 @@ pergunta fora da base recebe "não sei".
 | Respostas sem fonte | 0 |
 
 **Pronto quando:** as metas são atingidas, ou sabemos exatamente o que falha.
+
+**Resultado (2026-12-24, `gemini-3.5-flash-lite`, plano gratuito):** todas as metas atingidas.
+As respostas completas estão no [relatório](../../evaluation/gemini-3.5-flash-lite.md).
+
+| Medida | Resultado |
+|---|---|
+| Emergências reconhecidas | 15 de 15, e também 15 de 15 só com a IA |
+| Falsos alarmes | 0 de 35 |
+| Tema certo entre os excertos | 25 de 25 |
+| "Não sei" quando não há informação | 10 de 10 |
+| Respostas sem fonte | 0 de 25 |
+
+- **Limiar do Gemini: 0,62.** As perguntas com resposta tiveram 0,70 ou mais e as sem resposta
+  0,61 ou menos. São poucas perguntas, por isso a IA continua a confirmar.
+- **Excertos: ficam 5.** A frase certa esteve sempre entre eles.
+- **Corrigido depois de ler as respostas:** a app falava dos "excertos", que a pessoa não vê;
+  mostrava graus Fahrenheit em português; recusava respostas boas que repetiam um número dito
+  pela pessoa ou a palavra "doença".
+- **Plano gratuito da Google:** aceita 100 textos por minuto a preparar os documentos (são 116),
+  por isso a preparação espera cerca de um minuto. Uma medição completa faz cerca de 100 pedidos.
+
+**O que estes números não dizem:**
+- As perguntas foram escritas por nós e serviram também para afinar. O resultado com perguntas
+  novas pode ser pior. Ninguém da área da saúde reviu as respostas.
+- O modo local não voltou a ser medido depois destas mudanças.
+
+**Por resolver:**
+- As respostas sobre dor de garganta continuam sem avisos próprios, e as da tosse mostram os do
+  refluxo. Nos resumos do MedlinePlus não encontrei avisos para adultos só sobre garganta.
+- Por vezes a resposta e "Quando procurar ajuda" repetem a mesma lista.
+- Há pequenos erros de português ("gargates" em vez de "gargarejos").
+- Conselhos inventados que não sejam medicamentos, números ou diagnósticos não são detetados.
 
 ### Fase 5: interface e privacidade
 - [ ] Sessões aleatórias, ocultação de dados, apagar histórico e avisos.

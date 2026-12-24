@@ -4,8 +4,8 @@ A chatbot that answers health questions using only trusted medical documents (RA
 It is a demonstration: no real patients.
 
 - Design and phases: `docs/superpowers/specs/2026-12-23-base-unica-design.md` (in Portuguese)
-- Current state: phases 1 to 3 done. All 10 topics, emergency check and "I don't know" work.
-  Next: phase 4 (measure and tune with the 50 questions, first with Gemini).
+- Current state: phases 1 to 4 done. All goals met with Gemini (`docs/evaluation/`).
+  Next: phase 5 (interface and privacy).
 
 ## Commands
 
@@ -14,6 +14,7 @@ pip install -r requirements-dev.txt
 python -m pytest                 # no key or network needed
 python -m scripts.collect        # download the summaries listed in data/topics.yaml
 python -m scripts.ingest         # after changing documents or the search model
+python -m scripts.evaluate       # 50 questions to the real AI: about 100 requests of the quota
 streamlit run app.py
 ```
 
@@ -51,6 +52,7 @@ streamlit run app.py
 | `src/knowledge/documents.py` | Format of the medical documents |
 | `scripts/collect.py` | Downloads the documents |
 | `scripts/ingest.py` | Builds the search index |
+| `scripts/evaluate.py` | Measures the app and writes `docs/evaluation/<model>.md` |
 | `data/safety/red_flags.yaml` | The warning signs |
 | `data/safety/medicines.yaml` | Medicine names used to check answers |
 | `data/glossary-pt.yaml` | The glossary |
