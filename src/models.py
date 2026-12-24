@@ -27,6 +27,8 @@ def get_llm(temperature: float = 0.3, json_mode: bool = False):
     return ChatGoogleGenerativeAI(
         model=settings.chat_model,
         google_api_key=settings.google_api_key,
+        response_mime_type="application/json" if json_mode else None,
+        max_retries=2,  # the default is 6, and every retry counts against the free quota
     )
 
 

@@ -62,3 +62,11 @@ def test_provider_decides_which_models_are_created(monkeypatch):
 def test_gemini_is_not_sent_a_temperature_it_ignores(monkeypatch):
     monkeypatch.setenv("GOOGLE_API_KEY", "a-key")
     assert get_llm(temperature=0).temperature is None
+
+
+def test_gemini_is_asked_for_json_and_does_not_insist_when_the_quota_ends(monkeypatch):
+    monkeypatch.setenv("GOOGLE_API_KEY", "a-key")
+    assert get_llm(json_mode=True).response_mime_type == "application/json"
+    assert get_llm().response_mime_type is None
+    # Every retry counts against the free quota.
+    assert get_llm().max_retries == 2
