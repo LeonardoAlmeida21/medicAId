@@ -78,7 +78,7 @@ def test_when_the_quota_ends_what_was_done_is_kept(app, monkeypatch, capsys):
 
     def limited(question, history):
         if "tooth" in question:
-            raise Quota("quota")
+            raise Quota("RequestsPerDay")
         return working(question, history)
 
     monkeypatch.setattr(graph, "understand", limited)
@@ -90,11 +90,12 @@ def test_when_the_quota_ends_what_was_done_is_kept(app, monkeypatch, capsys):
     assert app == ["My tooth hurts"]
 
 
-def test_waits_a_little_when_the_service_is_overloaded(app, monkeypatch):
-    class Overloaded(Exception):
-        status_code = 503
+@pytest.mark.parametrize("status", [429, 503])
+def test_waits_a_little_when_the_problem_is_temporary(app, monkeypatch, status):
+    class Busy(Exception):
+        status_code = status
 
-    working, failures, naps = graph.understand, [Overloaded()], []
+    working, failures, naps = graph.understand, [Busy()], []
 
     def busy(question, history):
         if "tooth" in question and failures:
@@ -105,7 +106,7 @@ def test_waits_a_little_when_the_service_is_overloaded(app, monkeypatch):
     monkeypatch.setattr(evaluate.time, "sleep", naps.append)
     assert evaluate.main([]) == 0
     assert naps == [60]
-    failures.extend([Overloaded()] * 9)
+    failures.extend([Busy()] * 9)
     assert evaluate.main(["--fresh"]) == 1
 
 

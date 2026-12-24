@@ -101,6 +101,18 @@ def test_the_same_medicine_under_another_name_is_accepted():
     assert problems({"answer": "O paracetamol pode ajudar.", "seek_help": ""}, "Acetaminophen can help.", False) == []
 
 
+@pytest.mark.parametrize("text", ["Os excertos não cobrem outras causas.", "The excerpts do not say.", "The provided text does not cover it."])
+def test_internal_words_are_noticed(text):
+    assert problems({"answer": text, "seek_help": "x"}, SPRAINS.text, True)
+
+
+def test_portuguese_answers_only_see_celsius(monkeypatch):
+    chat = script(monkeypatch, CHOSE_1, GOOD)
+    answer("O que ajuda?", QUESTION, [SPRAINS])
+    assert "38.9 °C" in chat.prompts[1]
+    assert "102" not in chat.prompts[1]
+
+
 def test_forgotten_warning_signs_are_noticed():
     assert problems({"answer": "Descanse.", "seek_help": ""}, SPRAINS.text, True)
     assert problems({"answer": "Beba água.", "seek_help": ""}, FEVER.text, False) == []
@@ -123,9 +135,9 @@ def test_after_two_bad_tries_the_original_text_is_shown(monkeypatch, bad):
     assert "paracetamol" not in text
 
 
-def test_temperatures_are_also_given_in_celsius(monkeypatch):
-    chat = script(monkeypatch, CHOSE_1, {**GOOD, "answer": "Febre a partir de 38,9 °C."})
-    assert "38,9 °C" in answer("O que ajuda?", QUESTION, [SPRAINS])
+def test_temperatures_in_english_are_given_in_both_units(monkeypatch):
+    chat = script(monkeypatch, CHOSE_1, {**GOOD, "answer": "Fever from 38.9 °C."})
+    assert "38.9 °C" in answer("What helps?", replace(QUESTION, language="English"), [SPRAINS])
     assert "102 °F (38.9 °C)" in chat.prompts[1]
 
 
@@ -168,3 +180,9 @@ def test_provider_failure_is_not_disguised(monkeypatch):
     monkeypatch.setattr(models, "get_llm", lambda **kwargs: chat)
     with pytest.raises(ConnectionError):
         answer("O que ajuda?", QUESTION, [SPRAINS])
+
+
+def test_numbers_said_by_the_person_can_be_repeated_but_medicines_cannot():
+    said = "Tenho 38 de febre, posso tomar paracetamol?"
+    assert problems({"answer": "Com 38 de febre, beba água.", "seek_help": ""}, FEVER.text, False, said) == []
+    assert problems({"answer": "Pode tomar paracetamol.", "seek_help": ""}, FEVER.text, False, said)

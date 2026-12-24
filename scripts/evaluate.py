@@ -15,7 +15,7 @@ import yaml
 from langchain_core.callbacks import BaseCallbackHandler
 
 from src import config, graph, texts
-from src.errors import is_overloaded, user_message
+from src.errors import is_temporary, user_message
 from src.knowledge.documents import read_document
 from src.understand import DANGERS, understand
 
@@ -83,14 +83,14 @@ def ask(question: dict, pace: Pace) -> dict:
 
 
 def _ask_patiently(question: dict, pace: Pace) -> dict:
-    """An overloaded service usually recovers in a minute or two."""
+    """Wait for an overloaded service, or for a limit per minute."""
     for _ in range(3):
         try:
             return ask(question, pace)
         except Exception as exc:
-            if not is_overloaded(exc):
+            if not is_temporary(exc):
                 raise
-            print("The AI service is overloaded. Trying again in a minute...", flush=True)
+            print(f"{user_message(exc)} (Waiting to try again.)", flush=True)
             time.sleep(60)
     return ask(question, pace)
 
@@ -208,7 +208,7 @@ def main(arguments: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Ask the real AI the evaluation questions and write a report.")
     parser.add_argument("--only", help="repeat only these questions, separated by commas")
     parser.add_argument("--fresh", action="store_true", help="forget the saved results and repeat everything")
-    parser.add_argument("--per-minute", type=int, default=10, help="most calls to the AI per minute (default: 10)")
+    parser.add_argument("--per-minute", type=int, default=8, help="most calls to the AI per minute (default: 8)")
     options = parser.parse_args(arguments)
 
     questions = load_questions()

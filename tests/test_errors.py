@@ -8,7 +8,7 @@ from langchain_core.exceptions import (
     ModelRateLimitError,
 )
 
-from src.errors import AppError, user_message
+from src.errors import AppError, is_temporary, user_message
 
 
 def google_error(code, message):
@@ -23,7 +23,8 @@ def google_error(code, message):
         (ModelInvalidRequestError("400 API key not valid. Please pass a valid API key."), "GOOGLE_API_KEY"),
         (google_error(400, "API key not valid. Please pass a valid API key."), "GOOGLE_API_KEY"),
         (google_error(429, "quota"), "limit"),
-        (ModelRateLimitError("quota"), "limit"),
+        (ModelRateLimitError("quota"), "minute"),
+        (ModelRateLimitError("quotaId: GenerateRequestsPerDayPerProject"), "tomorrow"),
         (ServerError(503, {"error": {"message": "high demand"}}), "overloaded"),
         (ollama.ResponseError("busy", 503), "overloaded"),
         (google_error(404, "no such model"), "src/config.py"),
@@ -46,3 +47,17 @@ def test_unknown_problems_do_not_leak_technical_details():
 def test_unknown_problems_are_logged_for_the_developer(caplog):
     user_message(RuntimeError("secret stack detail"))
     assert "secret stack detail" in caplog.text
+
+
+@pytest.mark.parametrize(
+    "error, expected",
+    [
+        (ServerError(503, {"error": {"message": "high demand"}}), True),
+        (ModelRateLimitError("quotaId: GenerateRequestsPerMinutePerProject"), True),
+        (ModelRateLimitError("quotaId: GenerateRequestsPerDayPerProject"), False),
+        (google_error(400, "API key not valid"), False),
+        (RuntimeError("a bug"), False),
+    ],
+)
+def test_only_problems_that_pass_by_themselves_are_temporary(error, expected):
+    assert is_temporary(error) is expected

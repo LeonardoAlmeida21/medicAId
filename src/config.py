@@ -24,8 +24,9 @@ MODELS = {
 }
 
 # Parts of the documents less similar to the question than this are ignored. Each search model
-# has its own scale. Not measured yet for Gemini: there, only the AI decides what is useful.
-MIN_SCORE = {"bge-m3": 0.5, "gemini-embedding-2": 0.0}
+# has its own scale. Measured with the evaluation questions: with Gemini, 0.70 or more when there
+# was an answer and 0.61 or less when there was not. Kept low because the AI also checks.
+MIN_SCORE = {"bge-m3": 0.5, "gemini-embedding-2": 0.62}
 
 # The warning signs shown come from the best topic and from any other this close to it, which may be
 # a second symptom. Measured with bge-m3: second symptoms were up to 0.09 away.

@@ -32,15 +32,17 @@ Examples:
 WRITE_PROMPT = """You explain medical information to adults who are not doctors.
 Reply with a JSON object with exactly these keys:
 
-"answer": the answer to the question, using ONLY the EXCERPTS.
-"seek_help": the information in WHEN TO GET HELP that fits the question, or "" if there is none.
+"answer": the answer to the question. Start with what the person asked, directly.
+"seek_help": everything in WHEN TO GET HELP that could matter to this person, or "" if there is nothing. Leave out only what is clearly about something else. When in doubt, include it: a missing warning is worse than an extra one.
 
 Rules:
 - Write both in %s, in short and simple sentences. Use Markdown lists where they help.
-- Say only what is written in the EXCERPTS. Never add advice, causes, medicines or numbers of your own, even if you are sure of them.
-- If the EXCERPTS answer only part of the question, say which part they do not cover.
+- Say only what is written in EXCERPTS and WHEN TO GET HELP. Never add advice, causes, medicines or numbers of your own, even if you are sure of them.
+- If they answer only part of the question, answer that part and do not comment on what is missing.
+- Never soften or shorten a warning: keep its conditions and how urgent it is.
+- Write for an adult asking about themselves. Leave out what is only about children.
 - Never say or suggest what the person has. Say what the symptom can be related to.
-- Do not mention "excerpts" or "documents". Do not add greetings, warnings or sources: the app adds them."""
+- The person cannot see the EXCERPTS: never mention excerpts, texts or documents. Do not add greetings, disclaimers or sources: the app adds them."""
 
 DIAGNOSIS = [
     r"\b(parece que|provavelmente|e provavel que|deve ser|deve ter|deve estar com|aparenta)\b.{0,20}\b"
@@ -49,6 +51,9 @@ DIAGNOSIS = [
     r"\b(sounds|looks|seems) like (you|a|an|your)\b",
     r"\b(o seu|a sua) (diagnostico|doenca) (e|sera)\b|\byour (diagnosis|illness) is\b",
 ]
+
+# The person does not know that the model was given excerpts.
+INTERNAL_WORDS = r"\b(excertos?|excerpts?)\b|\b(the|this) (provided )?(text|document)s? (do|does)( not|nt)\b"
 
 NUMBER_WORDS = {
     "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
@@ -65,8 +70,8 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
     code = texts.language_code(understood.language)
     best = max(e.score for e in chosen)
     passages = help_passages({e.topic for e in chosen if e.score >= best - TOPIC_MARGIN})
-    signs = _join(f"{p.title}: {p.text}" for p in passages)
-    source = _join(e.text for e in chosen)
+    signs = _join((f"{p.title}: {p.text}" for p in passages), code)
+    source = _join((e.text for e in chosen), code)
     message = (
         f"QUESTION: {question}\nIn English: {understood.search}\n\n"
         f"EXCERPTS:\n{source}\n\n"
@@ -79,7 +84,7 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
     for _ in range(2):
         retry = f"\n\nYour previous reply was refused: {' '.join(found)} Write it again." if found else ""
         draft = ask_json(instructions, message + retry)
-        found = problems(draft, f"{source}\n{signs}", bool(signs))
+        found = problems(draft, f"{source}\n{signs}", bool(signs), question)
         if not found:
             break
     if found:
@@ -89,20 +94,25 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
     return texts.answer_page(body, seek_help, [(x.title, x.url) for x in [*chosen, *passages]], code)
 
 
-def problems(draft: dict, source: str, needs_help: bool) -> list[str]:
-    """Reasons not to show this draft, written so that the model can correct it."""
+def problems(draft: dict, source: str, needs_help: bool, question: str = "") -> list[str]:
+    """Reasons not to show this draft, written so that the model can correct it.
+
+    Numbers from the question may be repeated. Medicines may not: it could look like advice.
+    """
     body, seek_help = draft.get("answer"), draft.get("seek_help", "")
     if not isinstance(body, str) or not body.strip() or not isinstance(seek_help, str):
         return ["It was not a JSON object with the texts 'answer' and 'seek_help'."]
 
     written = f"{body}\n{seek_help}"
     found = []
-    if extra := _numbers(written) - _numbers(source) - {"112"}:
+    if extra := _numbers(written) - _numbers(f"{source}\n{question}") - {"112"}:
         found.append(f"These numbers are not in the EXCERPTS: {', '.join(sorted(extra))}.")
     if extra := _medicines(written) - _medicines(source):
         found.append(f"These medicines are not in the EXCERPTS: {', '.join(sorted(extra))}.")
     if any(re.search(pattern, plain(written)) for pattern in DIAGNOSIS):
         found.append("It suggested a diagnosis. Only say what the symptom can be related to.")
+    if re.search(INTERNAL_WORDS, plain(written)):
+        found.append("It mentioned the excerpts, which the person cannot see.")
     if needs_help and not seek_help.strip():
         found.append("'seek_help' was empty, but there is information in WHEN TO GET HELP.")
     return found
@@ -118,17 +128,20 @@ def _choose(question: str, excerpts: list[Excerpt]) -> list[Excerpt]:
     return [e for e in excerpts if e.document in documents]
 
 
-def _join(passages) -> str:
-    """The passages without repetitions, with temperatures also in Celsius."""
-    return "\n\n".join(_with_celsius(passage) for passage in dict.fromkeys(passages) if passage)
+def _join(passages, code: str) -> str:
+    """The passages without repetitions, with the temperatures that the person knows."""
+    return "\n\n".join(_with_celsius(passage, code) for passage in dict.fromkeys(passages) if passage)
 
 
-def _with_celsius(text: str) -> str:
+def _with_celsius(text: str, code: str) -> str:
+    """"102 degrees" becomes "38.9 °C" in Portuguese and "102 degrees (38.9 °C)" in English."""
+
     def convert(match):
-        celsius = (float(match[1]) - 32) * 5 / 9
-        return f"{match[0]} ({celsius:.1f} °C)"
+        celsius = match[2] or f"{(float(match[1]) - 32) * 5 / 9:.1f} °C"
+        return celsius if code == "pt" else f"{match[0].removesuffix(f' ({match[2]})')} ({celsius})"
 
-    return re.sub(r"\b(\d{2,3}(?:\.\d+)?) ?(?:°F|degrees(?: F(?:ahrenheit)?)?)\b(?! \()", convert, text)
+    fahrenheit = r"\b(\d{2,3}(?:\.\d+)?) ?(?:°F|degrees(?: F(?:ahrenheit)?)?)(?: \((\d+(?:\.\d+)? °C)\))?"
+    return re.sub(fahrenheit, convert, text)
 
 
 def _numbers(text: str) -> set[str]:

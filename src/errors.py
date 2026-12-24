@@ -25,9 +25,17 @@ def _status(exc: Exception) -> int | None:
     return exc.code if isinstance(exc, APIError) else getattr(exc, "status_code", None)
 
 
-def is_overloaded(exc: Exception) -> bool:
-    """A problem on the side of the AI service that usually goes away by itself."""
+def _is_limit(exc: Exception) -> bool:
+    return isinstance(exc, ModelRateLimitError) or _status(exc) == 429
+
+
+def _is_overloaded(exc: Exception) -> bool:
     return _status(exc) in (500, 502, 503, 504)
+
+
+def is_temporary(exc: Exception) -> bool:
+    """A problem that usually goes away by itself in a minute or two."""
+    return _is_overloaded(exc) or (_is_limit(exc) and "PerDay" not in str(exc))
 
 
 def user_message(exc: Exception) -> str:
@@ -44,9 +52,11 @@ def user_message(exc: Exception) -> str:
         or "API key not valid" in str(exc)
     ):
         return "The AI service rejected the key. Check GOOGLE_API_KEY in your .env file."
-    if isinstance(exc, ModelRateLimitError) or status == 429:
-        return "The AI service usage limit was reached. Wait a minute and try again."
-    if is_overloaded(exc):
+    if _is_limit(exc):
+        if is_temporary(exc):
+            return "The AI service usage limit was reached. Wait a minute and try again."
+        return "The AI service usage limit for today was reached. Try again tomorrow."
+    if _is_overloaded(exc):
         return "The AI service is overloaded or having problems. Try again in a few minutes."
     if isinstance(exc, ModelNotFoundError) or status == 404:
         return "The AI model is not available. It may have been retired: check the names in src/config.py."
