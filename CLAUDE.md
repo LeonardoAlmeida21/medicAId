@@ -4,8 +4,8 @@ A chatbot that answers health questions using only trusted medical documents (RA
 It is a demonstration: no real patients.
 
 - Design and phases: `docs/superpowers/specs/2026-12-23-base-unica-design.md` (in Portuguese)
-- Current state: phases 1 and 2 done. 30 documents on 10 topics, but the app still only
-  answers about the knee. Next: phase 3 (emergencies, all topics, "I don't know").
+- Current state: phases 1 to 3 done. All 10 topics, emergency check and "I don't know" work.
+  Next: phase 4 (measure and tune with the 50 questions, first with Gemini).
 
 ## Commands
 
@@ -20,6 +20,8 @@ streamlit run app.py
 ## Rules
 
 - A missed emergency is worse than a false alarm.
+- The warning list runs before any AI and must never depend on it. Every rule names its source page.
+- Messages for emergencies, "I don't know" and refusals are fixed texts in `src/texts.py`.
 - Answers come only from the documents. Never add medical facts to prompts or code.
 - Copy documents exactly as published. Never merge, rewrite or edit them by hand or with AI:
   change `data/topics.yaml` and run the collect script.
@@ -38,11 +40,20 @@ streamlit run app.py
 | `src/config.py` | All settings and model names |
 | `src/errors.py` | Technical errors to clear messages |
 | `src/graph.py` | Order of the steps |
-| `src/agents/` | Classify the question, write the answer |
-| `src/tools/` | Models, search index, history |
+| `src/safety.py` | Warning signs, children, pregnancy and doses, without AI |
+| `src/understand.py` | AI: kind of message, and the question in English |
+| `src/knowledge/index.py` | Search index |
+| `src/answer.py` | AI: choose excerpts and write; code checks the result |
+| `src/texts.py` | Fixed messages in Portuguese and English |
+| `src/glossary.py` | Words the AI translates wrongly |
+| `src/models.py` | Gemini and Ollama models |
+| `src/history.py` | Saved conversations |
 | `src/knowledge/documents.py` | Format of the medical documents |
 | `scripts/collect.py` | Downloads the documents |
 | `scripts/ingest.py` | Builds the search index |
+| `data/safety/red_flags.yaml` | The warning signs |
+| `data/safety/medicines.yaml` | Medicine names used to check answers |
+| `data/glossary-pt.yaml` | The glossary |
 | `data/topics.yaml` | Which summaries each topic uses |
 | `data/knowledge_base/` | Medical documents |
 | `data/evaluation/questions.yaml` | Questions used to measure quality |

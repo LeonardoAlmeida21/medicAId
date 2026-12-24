@@ -10,16 +10,23 @@ import yaml
 
 from src import texts
 from src.config import MEDICINES_FILE
+from src.glossary import meanings
 from src.knowledge.index import Excerpt
 from src.models import ask_json
 from src.safety import plain
 from src.understand import Understanding
 
-CHOOSE_PROMPT = """You check whether excerpts from medical documents help to answer a question.
-Reply with a JSON object: {"excerpts": [numbers of the excerpts that help to answer it]}
+# Naming the subjects first matters: asked only for the numbers, small models never reply "none".
+CHOOSE_PROMPT = """You decide which excerpts from medical documents can answer a question. Be strict: the excerpts come from a search that often returns the wrong subject.
+Reply with a JSON object with these keys, in this order:
 
-An excerpt helps only if it is about the same symptom, illness or body part as the question.
-If none helps, reply {"excerpts": []}. That is a normal and useful reply."""
+"subject": the symptom, illness or body part the question is about, in a few words.
+"excerpts": an object with one entry per excerpt number, with what that excerpt is about in a few words.
+"useful": the list of numbers of all the excerpts about that subject, or about an illness or injury that can cause it. Use [] if there are none.
+
+Examples:
+{"subject": "earache", "excerpts": {"1": "sore throat", "2": "fever"}, "useful": []}
+{"subject": "itchy skin", "excerpts": {"1": "eczema symptoms", "2": "sunburn", "3": "asthma"}, "useful": [1, 2]}"""
 
 WRITE_PROMPT = """You explain medical information to adults who are not doctors.
 Reply with a JSON object with exactly these keys:
@@ -54,11 +61,15 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
     if not chosen:
         return None
 
+    code = texts.language_code(understood.language)
+    signs = _join(f"{e.title}: {e.seek_help}" for e in chosen if e.seek_help)
     message = (
         f"QUESTION: {question}\nIn English: {understood.search}\n\n"
         f"EXCERPTS:\n{_join(e.text for e in chosen)}\n\n"
-        f"WHEN TO GET HELP:\n{_join(e.seek_help for e in chosen) or '(nothing)'}"
+        f"WHEN TO GET HELP:\n{signs or '(nothing)'}"
     )
+    if code == "pt" and (words := meanings(message, "to_portuguese")):
+        message += f"\n\nTranslate these words like this:\n{words}"
     instructions = WRITE_PROMPT % _language_name(understood.language)
     found = []
     for _ in range(2):
@@ -67,9 +78,8 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
         found = problems(draft, chosen)
         if not found:
             break
-    code = texts.language_code(understood.language)
     if found:
-        body, seek_help = _original(chosen, code), _join(e.seek_help for e in chosen)
+        body, seek_help = _original(chosen, code), signs
     else:
         body, seek_help = draft["answer"].strip(), draft["seek_help"].strip()
     return texts.answer_page(body, seek_help, [(e.title, e.url) for e in chosen], code)
@@ -97,10 +107,12 @@ def problems(draft: dict, excerpts: list[Excerpt]) -> list[str]:
 
 def _choose(question: str, excerpts: list[Excerpt]) -> list[Excerpt]:
     listed = "\n\n".join(f"EXCERPT {n}:\n{e.text}" for n, e in enumerate(excerpts, 1))
-    numbers = ask_json(CHOOSE_PROMPT, f"QUESTION: {question}\n\n{listed}").get("excerpts")
+    numbers = ask_json(CHOOSE_PROMPT, f"{listed}\n\nQUESTION: {question}").get("useful")
     if not isinstance(numbers, list):
         return []
-    return [e for n, e in enumerate(excerpts, 1) if n in numbers]
+    numbers = {str(n) for n in numbers}  # small models sometimes write "1" instead of 1
+    documents = {e.document for n, e in enumerate(excerpts, 1) if str(n) in numbers}
+    return [e for e in excerpts if e.document in documents]
 
 
 def _join(passages) -> str:

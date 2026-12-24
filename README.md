@@ -10,7 +10,12 @@ relying on what an AI model happens to remember.
 
 ## What works today
 
-- Answers questions about **knee problems**, in the language you write in.
+- **Recognises emergencies.** A fixed list of warning signs runs before any AI, so it works even
+  when the AI service is down. The AI is a second check. The contacts shown are Portuguese.
+- **Answers from its documents**, in the language you write in, with links to the sources.
+- **Says "I don't know"** when the documents have no answer. It does not give medicine doses, or
+  advice for children or pregnancy.
+- **Follows the conversation**: "how long will it last?" keeps the subject.
 - Uses 30 [MedlinePlus](https://medlineplus.gov) summaries on 10 topics, copied word for word and
   each linked to its original page.
 - Runs with **Google Gemini** (cloud) or **Ollama** (on your computer, without a key).
@@ -18,10 +23,10 @@ relying on what an AI model happens to remember.
 
 **Known limits**, all covered by the [plan](docs/superpowers/specs/2026-12-23-base-unica-design.md) (in Portuguese):
 
-- The documents cover 10 topics, but the app only answers about the knee until it can
-  recognise emergencies.
-- Emergencies are left to the AI to notice. There is no separate check yet.
-- It does not always follow the conversation ("it still hurts").
+- No warning list is complete, and no health professional has reviewed this one.
+- Each answer is checked for medicines, numbers and diagnoses that are not in the documents. Other
+  invented advice and translation mistakes can still get through, mostly with the local model.
+- Answers have not been tested with Gemini yet.
 - There is no login: anyone who types a patient ID sees that history. Do not enter real data.
 
 ## Install
@@ -81,12 +86,15 @@ cleared automatically when MedlinePlus changes the text.
 
 ```mermaid
 graph TD
-    User(Question) --> Router{About the knee?}
-    Router -->|Yes| Specialist(Search the documents and answer)
-    Router -->|No| Fallback(Explain what the app covers)
-    Specialist <--> Index[(ChromaDB: medical documents)]
-    Specialist --> History[(SQLite: history)]
-    Fallback --> History
+    Q(Question) --> S{Warning signs?<br>fixed list}
+    S -->|Yes| E(Emergency contacts)
+    S -->|No| U{What is it about?<br>AI}
+    U -->|Danger| E
+    U -->|Not for this app| F(Fixed explanation)
+    U -->|Health| D{Anything in<br>the documents?}
+    D -->|No| N(I don't know)
+    D -->|Yes| A(Write and check the answer)
+    A --> R(Answer with sources)
 ```
 
 | Folder | What is inside |
@@ -95,6 +103,7 @@ graph TD
 | `src/` | Settings, AI models, search and conversation flow |
 | `scripts/` | Downloading and preparing the documents |
 | `data/knowledge_base/` | The medical documents, with their origin |
+| `data/safety/` | Warning signs, and medicine names used to check answers |
 | `data/evaluation/` | 50 questions used to measure quality |
 | `tests/` | Automatic tests |
 
@@ -111,7 +120,7 @@ python -m pytest
 
 1. ✅ A working foundation: current models, clear errors, automatic tests
 2. ✅ Ten common topics with traceable sources (MedlinePlus)
-3. Emergency check, and saying "I don't know" when there is no information
+3. ✅ Emergency check, all topics, and saying "I don't know" when there is no information
 4. Measured quality, using a fixed set of test questions
 5. Clearer interface and better privacy
 

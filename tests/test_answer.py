@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -32,11 +33,12 @@ def script(monkeypatch, *replies):
     return chat
 
 
+CHOSE_1 = {"subject": "knee", "excerpts": {"1": "sprains"}, "useful": [1]}
 GOOD = {"answer": "Descanse e aplique gelo.", "seek_help": "Contacte um médico se for grave."}
 
 
 def test_the_answer_shows_the_text_the_warning_signs_and_only_the_sources_used(monkeypatch):
-    chat = script(monkeypatch, {"excerpts": [1]}, GOOD)
+    chat = script(monkeypatch, CHOSE_1, GOOD)
     text = answer("O que ajuda?", QUESTION, [SPRAINS, FEVER])
     assert "Descanse e aplique gelo." in text
     assert "Contacte um médico se for grave." in text
@@ -47,7 +49,7 @@ def test_the_answer_shows_the_text_the_warning_signs_and_only_the_sources_used(m
     assert "Call your provider if it is severe." in chat.prompts[1]
 
 
-@pytest.mark.parametrize("reply", [{"excerpts": []}, {"excerpts": [7, "x", None]}, "not json", "[]"])
+@pytest.mark.parametrize("reply", [{"useful": []}, {"useful": [7, "x", None]}, {"useful": "1"}, "not json", "[]"])
 def test_no_useful_excerpt_means_i_dont_know(monkeypatch, reply):
     chat = script(monkeypatch, reply)
     assert answer("Dói-me um dente", QUESTION, [SPRAINS]) is None
@@ -93,7 +95,7 @@ def test_forgotten_warning_signs_are_noticed():
 
 
 def test_an_invention_is_corrected_on_the_second_try(monkeypatch):
-    chat = script(monkeypatch, {"excerpts": [1]}, {**GOOD, "answer": "Tome paracetamol."}, GOOD)
+    chat = script(monkeypatch, CHOSE_1, {**GOOD, "answer": "Tome paracetamol."}, GOOD)
     text = answer("O que ajuda?", QUESTION, [SPRAINS])
     assert "Descanse e aplique gelo." in text and "paracetamol" not in text
     assert "paracetamol" in chat.prompts[2]
@@ -101,12 +103,36 @@ def test_an_invention_is_corrected_on_the_second_try(monkeypatch):
 
 @pytest.mark.parametrize("bad", [{**GOOD, "answer": "Tome paracetamol."}, "not json", {"answer": "", "seek_help": ""}])
 def test_after_two_bad_tries_the_original_text_is_shown(monkeypatch, bad):
-    script(monkeypatch, {"excerpts": [1]}, bad, bad)
+    script(monkeypatch, CHOSE_1, bad, bad)
     text = answer("O que ajuda?", QUESTION, [SPRAINS])
     assert "Rest and ice the area" in text
     assert "Call your provider if it is severe." in text
     assert "sprains.html" in text
     assert "paracetamol" not in text
+
+
+def test_other_excerpts_of_a_chosen_document_are_used_too(monkeypatch):
+    more = replace(SPRAINS, section="Prevention", text="Warm up before sports.")
+    chat = script(monkeypatch, CHOSE_1, GOOD)
+    answer("O que ajuda?", QUESTION, [SPRAINS, FEVER, more])
+    assert "Warm up before sports." in chat.prompts[1]
+    assert "Drink water." not in chat.prompts[1]
+
+
+def test_numbers_written_as_text_are_understood(monkeypatch):
+    script(monkeypatch, {"useful": ["1"]}, GOOD)
+    assert "Descanse" in answer("O que ajuda?", QUESTION, [SPRAINS])
+
+
+def test_portuguese_answers_get_the_right_words_for_the_warning_signs(monkeypatch):
+    signs = replace(SPRAINS, seek_help="Get medical help right away if you have a Stiff Neck.")
+    chat = script(monkeypatch, CHOSE_1, GOOD)
+    answer("O que ajuda?", QUESTION, [signs])
+    assert "stiff neck: pescoço rijo" in chat.prompts[1]
+    assert "shortness of breath" not in chat.prompts[1]
+    chat = script(monkeypatch, CHOSE_1, GOOD)
+    answer("What helps?", replace(QUESTION, language="English"), [signs])
+    assert "pescoço" not in chat.prompts[1]
 
 
 def test_provider_failure_is_not_disguised(monkeypatch):

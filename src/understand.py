@@ -1,11 +1,8 @@
 """First AI step: what kind of message this is, and the question in English for the search."""
 import re
 from dataclasses import dataclass
-from functools import lru_cache
 
-import yaml
-
-from src.config import GLOSSARY_FILE
+from src.glossary import meanings
 from src.models import ask_json
 from src.safety import plain
 
@@ -47,8 +44,8 @@ def understand(question: str, history: list[dict]) -> Understanding:
     if history:
         recent = "\n".join(f"{m['role']}: {m['content'][:400]}" for m in history[-RECENT_MESSAGES:])
         parts.append(f"Earlier messages:\n{recent}")
-    if meanings := _meanings(question):
-        parts.append(f"Words in the last message that are easy to translate wrongly:\n{meanings}")
+    if words := meanings(question, "to_english"):
+        parts.append(f"Words in the last message that are easy to translate wrongly:\n{words}")
     parts.append(f"LAST message: {question}")
 
     reply = ask_json(PROMPT, "\n\n".join(parts))
@@ -57,18 +54,6 @@ def understand(question: str, history: list[dict]) -> Understanding:
         kind if kind in KINDS else "health",
         language if isinstance(language, str) and language.strip() else _guess_language(question),
         search if isinstance(search, str) and search.strip() else question,
-    )
-
-
-@lru_cache
-def _glossary() -> dict[str, str]:
-    return yaml.safe_load(GLOSSARY_FILE.read_text(encoding="utf-8"))
-
-
-def _meanings(question: str) -> str:
-    text = plain(question)
-    return "\n".join(
-        f"- {word}: {meaning}" for word, meaning in _glossary().items() if re.search(rf"\b{word}\b", text)
     )
 
 

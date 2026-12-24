@@ -73,7 +73,7 @@ def sections(document: Document) -> list[tuple[str, str]]:
 
 SEEK_HELP = re.compile(
     r"right away|immediately|emergency|medical attention|let your health care provider know"
-    r"|\b(call|contact|see|consult|check with) (your|a|with your) (doctor|(health ?care )?provider)",
+    r"|\b(call|contact|see|consult) (your|a|with your) (doctor|(health ?care )?provider)",
     re.IGNORECASE,
 )
 ONLY_CHILDREN = re.compile(r"your child|if children", re.IGNORECASE)
