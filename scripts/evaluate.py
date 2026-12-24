@@ -15,7 +15,7 @@ import yaml
 from langchain_core.callbacks import BaseCallbackHandler
 
 from src import config, graph, texts
-from src.errors import user_message
+from src.errors import is_overloaded, user_message
 from src.knowledge.documents import read_document
 from src.understand import DANGERS, understand
 
@@ -80,6 +80,19 @@ def ask(question: dict, pace: Pace) -> dict:
     result["calls"] = pace.calls - before
     result["seconds"] = round(time.monotonic() - start)
     return result
+
+
+def _ask_patiently(question: dict, pace: Pace) -> dict:
+    """An overloaded service usually recovers in a minute or two."""
+    for _ in range(3):
+        try:
+            return ask(question, pace)
+        except Exception as exc:
+            if not is_overloaded(exc):
+                raise
+            print("The AI service is overloaded. Trying again in a minute...", flush=True)
+            time.sleep(60)
+    return ask(question, pace)
 
 
 def _read(path) -> dict[str, dict]:
@@ -219,7 +232,7 @@ def main(arguments: list[str] | None = None) -> int:
     pace, problem = Pace(options.per_minute), None
     for number, question in enumerate(todo, 1):
         try:
-            result = ask(question, pace)
+            result = _ask_patiently(question, pace)
         except Exception as exc:
             problem = user_message(exc)
             break

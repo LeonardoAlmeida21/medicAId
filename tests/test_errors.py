@@ -1,7 +1,7 @@
 import httpx
 import ollama
 import pytest
-from google.genai.errors import ClientError
+from google.genai.errors import ClientError, ServerError
 from langchain_core.exceptions import (
     ModelInvalidRequestError,
     ModelNotFoundError,
@@ -24,6 +24,8 @@ def google_error(code, message):
         (google_error(400, "API key not valid. Please pass a valid API key."), "GOOGLE_API_KEY"),
         (google_error(429, "quota"), "limit"),
         (ModelRateLimitError("quota"), "limit"),
+        (ServerError(503, {"error": {"message": "high demand"}}), "overloaded"),
+        (ollama.ResponseError("busy", 503), "overloaded"),
         (google_error(404, "no such model"), "src/config.py"),
         (ModelNotFoundError("no such model"), "src/config.py"),
         (httpx.ConnectError("refused"), "reach"),

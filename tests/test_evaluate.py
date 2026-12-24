@@ -90,6 +90,25 @@ def test_when_the_quota_ends_what_was_done_is_kept(app, monkeypatch, capsys):
     assert app == ["My tooth hurts"]
 
 
+def test_waits_a_little_when_the_service_is_overloaded(app, monkeypatch):
+    class Overloaded(Exception):
+        status_code = 503
+
+    working, failures, naps = graph.understand, [Overloaded()], []
+
+    def busy(question, history):
+        if "tooth" in question and failures:
+            raise failures.pop()
+        return working(question, history)
+
+    monkeypatch.setattr(graph, "understand", busy)
+    monkeypatch.setattr(evaluate.time, "sleep", naps.append)
+    assert evaluate.main([]) == 0
+    assert naps == [60]
+    failures.extend([Overloaded()] * 9)
+    assert evaluate.main(["--fresh"]) == 1
+
+
 def test_failures_are_listed_with_what_went_wrong(app, tmp_path, monkeypatch):
     monkeypatch.setattr(graph, "answer", lambda *args: "Something without a link")
     evaluate.main([])

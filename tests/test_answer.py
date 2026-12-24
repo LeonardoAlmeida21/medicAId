@@ -75,6 +75,8 @@ def test_no_useful_excerpt_means_i_dont_know(monkeypatch, reply):
         "Parece que deslocou o joelho.",
         "Provavelmente tem uma fratura.",
         "It sounds like you have a sprain.",
+        "A sua doença é uma entorse.",
+        "Your diagnosis is a sprain.",
     ],
 )
 def test_inventions_are_noticed(invented):
@@ -87,6 +89,8 @@ def test_inventions_are_noticed(invented):
         "Descanse 2 dias.",
         "1. Descanse\n2. Aplique gelo\n3. Eleve",
         "Se tem dores fortes, ligue 112.",
+        "Contacte um médico se estiver preocupado com a sua doença.",
+        "Ask your provider about your diagnosis.",
     ],
 )
 def test_faithful_answers_are_accepted(faithful):

@@ -47,7 +47,7 @@ DIAGNOSIS = [
     r"(tem|tenha|teve|esta|esteja|sofre|sofreu|deslocou|partiu|fraturou|torceu|rompeu|uma|um)\b",
     r"\b(you|it) (probably|likely|must|may well|seem to|appear to)\b.{0,12}\b(have|has|is|be|dislocated|broke\w*|sprained)\b",
     r"\b(sounds|looks|seems) like (you|a|an|your)\b",
-    r"\b(o seu|a sua) (diagnostico|doenca)\b|\byour diagnosis\b",
+    r"\b(o seu|a sua) (diagnostico|doenca) (e|sera)\b|\byour (diagnosis|illness) is\b",
 ]
 
 NUMBER_WORDS = {

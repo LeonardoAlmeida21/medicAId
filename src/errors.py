@@ -20,12 +20,21 @@ class AppError(Exception):
     """A problem whose text is safe and useful to show to the person."""
 
 
+def _status(exc: Exception) -> int | None:
+    """The HTTP status, which Google and Ollama errors carry under different names."""
+    return exc.code if isinstance(exc, APIError) else getattr(exc, "status_code", None)
+
+
+def is_overloaded(exc: Exception) -> bool:
+    """A problem on the side of the AI service that usually goes away by itself."""
+    return _status(exc) in (500, 502, 503, 504)
+
+
 def user_message(exc: Exception) -> str:
     if isinstance(exc, AppError):
         return str(exc)
 
-    # Google and Ollama errors carry an HTTP status under different names.
-    status = exc.code if isinstance(exc, APIError) else getattr(exc, "status_code", None)
+    status = _status(exc)
 
     if isinstance(exc, ollama.ResponseError) and status == 404:
         return "A local model is not installed. Run 'ollama pull llama3.1' and 'ollama pull bge-m3'."
@@ -37,6 +46,8 @@ def user_message(exc: Exception) -> str:
         return "The AI service rejected the key. Check GOOGLE_API_KEY in your .env file."
     if isinstance(exc, ModelRateLimitError) or status == 429:
         return "The AI service usage limit was reached. Wait a minute and try again."
+    if is_overloaded(exc):
+        return "The AI service is overloaded or having problems. Try again in a few minutes."
     if isinstance(exc, ModelNotFoundError) or status == 404:
         return "The AI model is not available. It may have been retired: check the names in src/config.py."
     if isinstance(exc, (ModelConnectionError, ModelTimeoutError, httpx.TransportError, ConnectionError)):
