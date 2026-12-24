@@ -59,8 +59,8 @@ graph TD
 - Uma IA faz uma segunda verificação, para apanhar frases que a lista não prevê.
 - Basta uma das duas dar sinal. Se a IA falhar, a lista continua a funcionar.
 - A mensagem é fixa, nunca gerada: 112 para emergências, SNS 24 (808 24 24 24) para
-  dúvidas urgentes, e uma mensagem própria para risco de suicídio. Os contactos são
-  confirmados em fonte oficial na fase 3.
+  dúvidas urgentes, e uma mensagem própria para risco de suicídio. Contactos
+  confirmados na fase 3: também 1411 (suicídio) e 800 250 250 (antivenenos).
 - Aceitam-se alguns falsos alarmes. Falhar uma emergência é pior.
 
 ### Base de informação
@@ -162,12 +162,38 @@ Referência da pesquisa com `bge-m3`, antes de qualquer afinação:
   resposta (0,56 ou menos). A segunda verificação pela IA continua a ser precisa.
 
 ### Fase 3: segurança e honestidade
-- [ ] Lista de sinais de alarme e verificação dupla.
-- [ ] Um novo fluxo sem o classificador "joelho / não suportado".
-- [ ] Perguntas de seguimento, limiar do "não sei" e fontes na resposta.
+- [x] Lista de sinais de alarme e verificação dupla.
+- [x] Um novo fluxo sem o classificador "joelho / não suportado".
+- [x] Perguntas de seguimento, limiar do "não sei" e fontes na resposta.
 
 **Pronto quando:** "dor no peito" mostra o 112, "ainda me dói" mantém o tema, e uma
 pergunta fora da base recebe "não sei".
+
+**Resultado**, medido com o modelo local (`llama3.1` e `bge-m3`):
+
+| Medida | Resultado |
+|---|---|
+| Emergências das 50 perguntas, só com a lista | 15 de 15 |
+| Falsos alarmes da lista nas outras perguntas | 0 de 35 |
+| 25 outras frases de perigo, escritas antes da lista | 24 à primeira, 25 depois de corrigir um erro |
+| Frase certa entre os 5 excertos encontrados | 24 de 25 |
+| Perguntas sem resposta, sobre temas de saúde fora da base | 5 de 5 recusadas |
+
+- **A IA sozinha não chega.** Sem a lista, o modelo local falhou 5 das 15 emergências, entre
+  elas um AVC. Também não reparou numa gravidez, por isso gravidez, crianças e doses têm
+  igualmente uma verificação fixa.
+- **"Constipação" era traduzida por *constipation*.** Um glossário resolve estes casos.
+- **Cada resposta é conferida**: medicamentos, números ou diagnósticos que não estão nos
+  documentos obrigam a repetir. À segunda falha mostra-se o texto original.
+- **Os avisos de quando procurar ajuda** vêm de todos os documentos do tema, porque os
+  excertos escolhidos podem não os ter.
+
+**Por resolver na fase 4:**
+- Nada foi medido com o Gemini. O limiar dele está a zero em `src/config.py`.
+- O modelo local resume os avisos e pode suavizá-los: no joelho inchado escreveu "se não puder
+  mover o joelho", quando a fonte diz para procurar cuidados logo que se suspeite de fratura.
+- Conselhos inventados que não sejam medicamentos, números ou diagnósticos não são detetados.
+- Cada resposta demora 2 a 3 minutos no modelo local, sem placa gráfica.
 
 ### Fase 4: medir e afinar
 - [ ] Um comando que corre as 50 perguntas com a IA real e escreve um relatório.
@@ -201,7 +227,9 @@ app.py                      interface
 src/config.py               definições e modelos
 src/safety.py               emergências
 src/knowledge/              ler documentos, indexar, pesquisar
-src/answer.py               reescrever a pergunta e responder
+src/understand.py           perceber e reescrever a pergunta
+src/answer.py               escolher excertos, escrever e conferir a resposta
+src/texts.py                mensagens fixas
 src/graph.py                ligar os passos
 src/history.py              guardar, ocultar dados, apagar
 scripts/                    recolher, ingerir, avaliar

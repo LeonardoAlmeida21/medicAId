@@ -25,7 +25,7 @@
 - **A IA sozinha falhou 5 de 15 emergências.** A lista é a proteção principal; a IA é a segunda.
 - **Glossário** (`data/glossary-pt.yaml`): "constipação" foi traduzida por *constipation*. Quando um termo destes aparece, a IA recebe o significado certo.
 - **A resposta não aparece letra a letra.** É conferida inteira primeiro: números e medicamentos que não estejam nas passagens, e frases de diagnóstico, obrigam a repetir. À segunda falha mostra-se o texto original da fonte.
-- **Os sinais de quando procurar ajuda** são retirados dos documentos pelo código e juntos sempre, sem depender de a IA os escolher.
+- **Os sinais de quando procurar ajuda** são retirados pelo código de todos os documentos do tema e juntos sempre, sem depender de a IA os escolher.
 - **"102 degrees"** passa a incluir graus Celsius.
 
 ## Review Focus
@@ -41,7 +41,7 @@
 **Produces:** `check(message: str, earlier: list[str] = ()) -> Alert | None` com `Alert(kind, language)`; `texts.message(kind, language) -> str`; `texts.language_code(name) -> "pt" | "en"`.
 
 ### Task 2: perceber a pergunta
-**Files:** Create `src/understand.py`, `data/glossary-pt.yaml`, `tests/test_understand.py`.
+**Files:** Create `src/understand.py`, `src/glossary.py`, `data/glossary-pt.yaml`, `tests/test_understand.py`.
 **Produces:** `understand(question, history) -> Understanding(kind, language, search)`.
 
 ### Task 3: pesquisa com limiar
@@ -57,4 +57,4 @@
 **Produces:** `graph.reply_to(question, user_id, history) -> Reply(text, outcome)`.
 
 ### Task 6: medir com o modelo local
-- [ ] Perguntas de emergência e de pesquisa, e os três casos "pronto quando" do desenho, na app real.
+- [x] Perguntas de emergência e de pesquisa, e os três casos "pronto quando" do desenho, na app real.
