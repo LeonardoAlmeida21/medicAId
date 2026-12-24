@@ -4,8 +4,8 @@ A chatbot that answers health questions using only trusted medical documents (RA
 It is a demonstration: no real patients.
 
 - Design and phases: `docs/superpowers/specs/2026-12-23-base-unica-design.md` (in Portuguese)
-- Current state: phases 1 to 4 done. All goals met with Gemini (`docs/evaluation/`).
-  Next: phase 5 (interface and privacy).
+- Current state: the 5 phases are done. All goals met with Gemini (`docs/evaluation/`).
+  Next: more topics in small batches, always with new test questions.
 
 ## Commands
 
@@ -27,6 +27,7 @@ streamlit run app.py
 - Copy documents exactly as published. Never merge, rewrite or edit them by hand or with AI:
   change `data/topics.yaml` and run the collect script.
 - MedlinePlus topic summaries are the only approved source. Its encyclopedia (A.D.A.M.) is not.
+- Personal details are hidden in `reply_to` before anything reaches the AI or is saved.
 - If the AI service fails, show the problem. Never save or present a failure as an answer.
 - Importing a module must not need a key, use the network or create files.
 - Write the test first. Tests use the fakes in `tests/conftest.py`, never a real model.
@@ -45,10 +46,12 @@ streamlit run app.py
 | `src/understand.py` | AI: kind of message, and the question in English |
 | `src/knowledge/index.py` | Search index |
 | `src/answer.py` | AI: choose excerpts and write; code checks the result |
-| `src/texts.py` | Fixed messages in Portuguese and English |
+| `src/texts.py` | Every fixed text in Portuguese and English, interface included |
 | `src/glossary.py` | Words the AI translates wrongly |
 | `src/models.py` | Gemini and Ollama models |
 | `src/history.py` | Saved conversations |
+| `src/privacy.py` | Hides contacts and identity numbers |
+| `.streamlit/config.toml` | Opens only on this computer |
 | `src/knowledge/documents.py` | Format of the medical documents |
 | `scripts/collect.py` | Downloads the documents |
 | `scripts/ingest.py` | Builds the search index |

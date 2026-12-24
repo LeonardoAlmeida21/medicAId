@@ -13,6 +13,8 @@ from langchain_core.exceptions import (
     ModelTimeoutError,
 )
 
+from src.texts import PROBLEMS
+
 logger = logging.getLogger(__name__)
 
 
@@ -38,29 +40,32 @@ def is_temporary(exc: Exception) -> bool:
     return _is_overloaded(exc) or (_is_limit(exc) and "PerDay" not in str(exc))
 
 
-def user_message(exc: Exception) -> str:
+def user_message(exc: Exception, language: str = "en") -> str:
     if isinstance(exc, AppError):
         return str(exc)
+    return PROBLEMS[_problem(exc)][language]
 
+
+def _problem(exc: Exception) -> str:
     status = _status(exc)
 
     if isinstance(exc, ollama.ResponseError) and status == 404:
-        return "A local model is not installed. Run 'ollama pull llama3.1' and 'ollama pull bge-m3'."
+        return "no_model"
     if (
         isinstance(exc, (ModelAuthenticationError, ModelPermissionDeniedError))
         or status in (401, 403)
         or "API key not valid" in str(exc)
     ):
-        return "The AI service rejected the key. Check GOOGLE_API_KEY in your .env file."
+        return "key"
     if _is_limit(exc):
         if is_temporary(exc):
-            return "The AI service usage limit was reached. Wait a minute and try again."
-        return "The AI service usage limit for today was reached. Try again tomorrow."
+            return "minute_limit"
+        return "day_limit"
     if _is_overloaded(exc):
-        return "The AI service is overloaded or having problems. Try again in a few minutes."
+        return "overloaded"
     if isinstance(exc, ModelNotFoundError) or status == 404:
-        return "The AI model is not available. It may have been retired: check the names in src/config.py."
+        return "retired"
     if isinstance(exc, (ModelConnectionError, ModelTimeoutError, httpx.TransportError, ConnectionError)):
-        return "Could not reach the AI service. Check your internet connection or, in local mode, that Ollama is running."
+        return "connection"
     logger.error("Unexpected error", exc_info=exc)
-    return "Something went wrong. The details are in the terminal where the app is running."
+    return "unknown"

@@ -38,6 +38,10 @@ def test_known_problems_say_what_to_do(error, expected):
     assert expected in user_message(error)
 
 
+def test_problems_are_explained_in_portuguese_too():
+    assert "amanhã" in user_message(ModelRateLimitError("quotaId: GenerateRequestsPerDayPerProject"), "pt")
+
+
 def test_unknown_problems_do_not_leak_technical_details():
     message = user_message(RuntimeError("secret stack detail"))
     assert "secret" not in message

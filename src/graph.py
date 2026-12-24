@@ -7,10 +7,11 @@ from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from src import history as conversations
 from src import texts
 from src.answer import answer
-from src.history import log_interaction
 from src.knowledge.index import Excerpt, search
+from src.privacy import hide_personal
 from src.safety import check, out_of_scope
 from src.understand import DANGERS, Understanding, understand
 
@@ -86,8 +87,13 @@ workflow.add_edge("answer", END)
 app = workflow.compile()
 
 
-def reply_to(question: str, user_id: str, history: list[dict]) -> Reply:
-    """Answer the question. 'history' is the conversation before it."""
+def reply_to(question: str, chat_id: str, history: list[dict]) -> Reply:
+    """Answer the question. 'history' is the conversation before it.
+
+    Contacts and identity numbers are hidden first: they are neither sent to the AI nor saved.
+    """
+    question = hide_personal(question)
+    history = [{**m, "content": hide_personal(m["content"])} for m in history]
     reply = app.invoke({"question": question, "history": history})["reply"]
-    log_interaction(user_id, question, reply.outcome, reply.text)
+    conversations.save(chat_id, question, reply.outcome, reply.text)
     return reply

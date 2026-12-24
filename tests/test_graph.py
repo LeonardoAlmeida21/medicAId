@@ -1,9 +1,11 @@
 import pytest
 
 from src import graph, texts
-from src.history import get_patient_history
+from src.history import load, new_id
 from src.knowledge.index import Excerpt
 from src.understand import Understanding
+
+ANA = new_id()
 
 EXCERPT = Excerpt("knee", "knee", "Knee", "Knee", "https://medlineplus.gov/knee.html", "Use ice.", 0.8)
 
@@ -29,13 +31,13 @@ def understood(kind="health", search="My knee hurts", language="Portuguese"):
 
 
 def ask(question="Dói-me o joelho", history=()):
-    return graph.reply_to(question, "ana", list(history))
+    return graph.reply_to(question, ANA, list(history))
 
 
 def test_an_emergency_is_answered_without_any_ai(steps):
     reply = ask("Dói-me o peito")
     assert (reply.outcome, reply.text) == ("medical", texts.message("medical", "pt"))
-    assert get_patient_history("ana")[0][1:] == ("Dói-me o peito", reply.text)
+    assert load(ANA) == [("Dói-me o peito", "medical", reply.text)]
 
 
 def test_an_emergency_told_in_two_messages(steps):
@@ -91,7 +93,7 @@ def test_a_question_is_searched_in_english_and_answered(steps):
     reply = ask()
     assert (reply.outcome, reply.text) == ("answered", "Aplique gelo.")
     assert searched == ["My knee hurts"]
-    assert get_patient_history("ana")[0][1:] == ("Dói-me o joelho", "Aplique gelo.")
+    assert load(ANA) == [("Dói-me o joelho", "answered", "Aplique gelo.")]
 
 
 @pytest.mark.parametrize("broken", ["understand", "search", "answer"])
@@ -103,4 +105,22 @@ def test_a_failure_reaches_the_interface_and_saves_nothing(steps, broken):
     steps(**{**working, broken: fail})
     with pytest.raises(ConnectionError):
         ask()
-    assert get_patient_history("ana") == []
+    assert load(ANA) == []
+
+
+def test_personal_details_are_neither_sent_to_the_ai_nor_saved(steps):
+    seen = []
+
+    def understand(question, history):
+        seen.append((question, history[0]["content"]))
+        return Understanding("health", "Portuguese", "My knee hurts")
+
+    steps(understand, lambda query: [])
+    history = [{"role": "user", "content": "Sou a ana@mail.pt"}]
+    ask("Dói-me o joelho, ligue 912345678", history)
+    assert seen == [("Dói-me o joelho, ligue [number]", "Sou a [email]")]
+    assert load(ANA)[0][0] == "Dói-me o joelho, ligue [number]"
+
+
+def test_a_phone_number_does_not_hide_an_emergency(steps):
+    assert ask("Liguem 912345678 dói-me o peito").outcome == "medical"

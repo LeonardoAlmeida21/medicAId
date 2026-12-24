@@ -245,11 +245,24 @@ As respostas completas estão no [relatório](../../evaluation/gemini-3.5-flash-
 - Conselhos inventados que não sejam medicamentos, números ou diagnósticos não são detetados.
 
 ### Fase 5: interface e privacidade
-- [ ] Sessões aleatórias, ocultação de dados, apagar histórico e avisos.
-- [ ] A app só acessível no próprio computador; hoje o Streamlit abre-a também à rede local.
-- [ ] Fontes visíveis por baixo de cada resposta e mensagem de emergência em destaque.
+- [x] Sessões aleatórias, ocultação de dados, apagar histórico e avisos.
+- [x] A app só acessível no próprio computador; hoje o Streamlit abre-a também à rede local.
+- [x] Fontes visíveis por baixo de cada resposta e mensagem de emergência em destaque.
 
 **Pronto quando:** alguém que nunca viu o projeto percebe o que ele faz e não faz.
+
+**Resultado (2026-12-24):** experimentado num browser real, com o Gemini, em computador e telemóvel.
+Falta o teste que conta: mostrar a app a alguém que nunca a viu.
+
+- **Conversas:** cada uma tem um nome aleatório no endereço da página. Atualizar a página não a
+  perde. Nomes escritos à mão, como os da versão antiga, já não abrem nada.
+- **Dados pessoais:** são ocultados também antes de ir para a IA, não só antes de guardar.
+- **Apagar:** um botão apaga tudo o que está guardado, incluindo o de versões antigas, e o texto
+  desaparece mesmo do ficheiro. Se falhar, a app diz que falhou.
+- **Interface** em português ou inglês, conforme o browser, com o que faz, o que não faz e para
+  onde vão as perguntas logo no primeiro ecrã.
+- **Limites:** os nomes não são ocultados. As conversas são guardadas sem cifra. Uma lista de três
+  medições como "210 250 300" pode ser confundida com um telefone e ocultada.
 
 ### Depois
 Mais temas em lotes, sempre com novas perguntas de teste. Importar os 1017 de uma vez seria

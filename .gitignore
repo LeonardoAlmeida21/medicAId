@@ -12,6 +12,8 @@
 !.env.example
 !README.md
 !.gitignore
+!.streamlit/
+!.streamlit/config.toml
 
 # SRC Folder (Source Code)
 !src/

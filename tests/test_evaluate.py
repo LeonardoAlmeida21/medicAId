@@ -3,8 +3,8 @@ import json
 import pytest
 
 from scripts import evaluate
+from src import config
 from src import graph
-from src.history import get_patient_history
 from src.knowledge.index import Excerpt
 from src.understand import Understanding
 from tests.conftest import FakeChat
@@ -59,7 +59,7 @@ def test_measures_every_question_and_writes_the_report(app, tmp_path):
 
 def test_does_not_mix_with_the_real_conversations(app):
     evaluate.main([])
-    assert get_patient_history("evaluation") == []
+    assert not config.DB_PATH.exists()
 
 
 def test_a_second_run_does_not_spend_quota_again(app):

@@ -8,6 +8,8 @@ relying on what an AI model happens to remember.
 > **This is a demonstration, not medical advice.** No health professional has
 > reviewed its content. In an emergency call 112.
 
+![The first screen of the app](docs/screenshot.png)
+
 ## What works today
 
 - **Recognises emergencies.** A fixed list of warning signs runs before any AI, so it works even
@@ -19,7 +21,9 @@ relying on what an AI model happens to remember.
 - Uses 30 [MedlinePlus](https://medlineplus.gov) summaries on 10 topics, copied word for word and
   each linked to its original page.
 - Runs with **Google Gemini** (cloud) or **Ollama** (on your computer, without a key).
-- Keeps the conversation history on your computer.
+- **Protects your privacy**: conversations are saved only on your computer and one button deletes
+  them. Emails, phone numbers and identity numbers are hidden before anything is saved or sent.
+- The interface is in Portuguese or English, like your browser.
 
 **Known limits**, all covered by the [plan](docs/superpowers/specs/2026-12-23-base-unica-design.md) (in Portuguese):
 
@@ -28,7 +32,11 @@ relying on what an AI model happens to remember.
   invented advice and translation mistakes can still get through, mostly with the local model.
 - The quality was measured with 50 questions that we wrote and also used to improve the app.
   No health professional has reviewed the answers.
-- There is no login: anyone who types a patient ID sees that history. Do not enter real data.
+- **Names are not hidden**, because simple rules cannot find them. Do not write them.
+- With Gemini, your questions go to Google. In the free plan, Google may use them to improve its
+  products ([terms](https://ai.google.dev/gemini-api/terms)). With Ollama, nothing leaves your computer.
+- Conversations are saved without encryption. Anyone who can open the files on your computer can
+  read them.
 
 ## Install
 
@@ -73,6 +81,9 @@ Start the app:
 ```bash
 streamlit run app.py
 ```
+
+It only opens on your own computer. To get back to a conversation, keep its address: each one has a
+random name.
 
 ## Change what it knows
 
@@ -142,7 +153,7 @@ recognised, no false alarms in 35 questions, 25 of 25 questions answered with so
 2. ✅ Ten common topics with traceable sources (MedlinePlus)
 3. ✅ Emergency check, all topics, and saying "I don't know" when there is no information
 4. ✅ Measured quality, using a fixed set of test questions
-5. Clearer interface and better privacy
+5. ✅ Clearer interface and better privacy
 
 Source of the medical texts: MedlinePlus, National Library of Medicine. MedlinePlus does not
 endorse this project.
