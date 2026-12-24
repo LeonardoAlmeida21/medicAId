@@ -27,26 +27,26 @@ def local_mode(monkeypatch):
 
 def test_finds_the_text_that_matches_and_where_it_came_from():
     assert index.build_index(TEXTS, METADATA) == 3
-    [found] = index.search(["can I apply an ice pack"])
+    [found] = index.search("can I apply an ice pack")
     assert found.text == "apply an ice pack"
     assert (found.title, found.url) == ("Sprains", "https://example.org/sprains")
 
 
 def test_texts_below_the_threshold_are_left_out():
     index.build_index(TEXTS, METADATA)
-    assert index.search(["capital of France"]) == []
+    assert index.search("capital of France") == []
 
 
-def test_two_versions_of_the_question_do_not_repeat_results():
+def test_the_best_results_come_first():
     index.build_index(TEXTS, METADATA)
-    found = index.search(["ice pack", "apply an ice pack", "morning stiffness"])
-    assert sorted(x.text for x in found) == ["apply an ice pack", "morning stiffness"]
+    found = index.search("apply an ice pack for morning stiffness")
+    assert [x.text for x in found] == ["apply an ice pack", "morning stiffness"]
     assert found[0].score >= found[1].score
 
 
 def test_missing_index_says_how_to_create_it():
     with pytest.raises(AppError, match="python -m scripts.ingest"):
-        index.search(["knee"])
+        index.search("knee")
 
 
 def test_index_from_another_model_is_not_used(monkeypatch):
@@ -54,13 +54,13 @@ def test_index_from_another_model_is_not_used(monkeypatch):
     monkeypatch.setenv("AI_PROVIDER", "GEMINI")
     monkeypatch.setenv("GOOGLE_API_KEY", "a-key")
     with pytest.raises(AppError, match="python -m scripts.ingest"):
-        index.search(["knee"])
+        index.search("knee")
 
 
 def test_building_again_replaces_the_old_content():
     index.build_index(TEXTS, METADATA)
     index.build_index(["rest"], [origin("sprains")])
-    assert [x.text for x in index.search(["rest apply an ice pack"])] == ["rest"]
+    assert [x.text for x in index.search("rest apply an ice pack")] == ["rest"]
 
 
 def test_failed_build_keeps_the_previous_index(monkeypatch):
@@ -74,4 +74,4 @@ def test_failed_build_keeps_the_previous_index(monkeypatch):
     with pytest.raises(ConnectionError):
         index.build_index(["new"], [origin("sprains")])
     monkeypatch.setattr(index, "get_embeddings", FakeEmbeddings)
-    assert index.search(["apply an ice pack"])
+    assert index.search("apply an ice pack")

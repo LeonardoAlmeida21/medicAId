@@ -59,7 +59,7 @@ def understand_step(state: State):
 
 def search_step(state: State):
     understood = state["understood"]
-    excerpts = search([understood.search, state["question"]])
+    excerpts = search(understood.search)
     return {"excerpts": excerpts} if excerpts else _fixed("unknown", texts.language_code(understood.language))
 
 

@@ -77,7 +77,7 @@ SEEK_HELP = re.compile(
     r"|\b(call|contact|see|consult) (your|a|with your) (doctor|(health ?care )?provider)",
     re.IGNORECASE,
 )
-ONLY_CHILDREN = re.compile(r"your child|if children", re.IGNORECASE)
+ONLY_CHILDREN = re.compile(r"(?<!you or )your child|if children", re.IGNORECASE)
 
 
 def seek_help(document: Document) -> str:

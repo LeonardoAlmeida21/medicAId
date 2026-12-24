@@ -89,3 +89,8 @@ def test_a_headache_always_comes_with_its_warning_signs():
     assert "sudden, severe headaches" in text
     assert "stiff neck" in text
     assert "supplements" not in text
+
+
+@pytest.mark.parametrize("topic, sign", [("common-cold", "more than 10 days"), ("diarrhea-and-vomiting", "Gastroenteritis")])
+def test_signs_for_adults_and_children_together_are_kept(topic, sign):
+    assert sign in " ".join(f"{p.title} {p.text}" for p in help_passages({topic}))

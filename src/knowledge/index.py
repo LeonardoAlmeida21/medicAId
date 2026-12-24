@@ -56,8 +56,8 @@ def build_index(texts: list[str], metadatas: list[dict]) -> int:
     return len(texts)
 
 
-def search(queries: list[str], k: int = 5) -> list[Excerpt]:
-    """The parts of the documents closest to any version of the question, best first.
+def search(query: str, k: int = 5) -> list[Excerpt]:
+    """The parts of the documents closest to the question, best first.
 
     Parts below the model's threshold are left out, so the list can be empty.
     """
@@ -70,19 +70,10 @@ def search(queries: list[str], k: int = 5) -> list[Excerpt]:
             "The medical documents are not ready for this AI model. Run: python -m scripts.ingest"
         ) from None
 
-    embeddings = get_embeddings()
-    vectors = [embeddings.embed_query(query) for query in dict.fromkeys(queries)]
-    found = collection.query(query_embeddings=vectors, n_results=k)
-
-    best: dict[str, Excerpt] = {}
-    for ids, texts, metadatas, distances in zip(
-        found["ids"], found["documents"], found["metadatas"], found["distances"]
-    ):
-        for id_, text, metadata, distance in zip(ids, texts, metadatas, distances):
-            score = 1 - distance
-            if id_ not in best or score > best[id_].score:
-                best[id_] = Excerpt(text=text, score=score, **metadata)
-
+    found = collection.query(query_embeddings=[get_embeddings().embed_query(query)], n_results=k)
+    excerpts = [
+        Excerpt(text=text, score=1 - distance, **metadata)
+        for text, metadata, distance in zip(found["documents"][0], found["metadatas"][0], found["distances"][0])
+    ]
     minimum = config.MIN_SCORE[config.load_settings().embedding_model]
-    good = [excerpt for excerpt in best.values() if excerpt.score >= minimum]
-    return sorted(good, key=lambda excerpt: -excerpt.score)[:k]
+    return [excerpt for excerpt in excerpts if excerpt.score >= minimum]

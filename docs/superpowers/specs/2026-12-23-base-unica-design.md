@@ -189,6 +189,8 @@ pergunta fora da base recebe "não sei".
   os excertos escolhidos podem não os ter. Outro tema só entra se estiver muito próximo.
 
 **Por resolver na fase 4:**
+- Os documentos da tosse e da dor de garganta não têm avisos para adultos. As respostas sobre
+  estes temas só mostram os contactos gerais. É preciso juntar outro resumo do MedlinePlus.
 - Nada foi medido com o Gemini. O limiar dele está a zero em `src/config.py`.
 - O modelo local resume os avisos e pode suavizá-los: no joelho inchado escreveu "se não puder
   mover o joelho", quando a fonte diz para procurar cuidados logo que se suspeite de fratura.

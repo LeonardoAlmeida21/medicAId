@@ -46,7 +46,7 @@
 
 ### Task 3: pesquisa com limiar
 **Files:** Move `src/tools/rag.py` → `src/knowledge/index.py`, `src/tools/llm_factory.py` → `src/models.py`, `src/tools/db_manager.py` → `src/history.py`.
-**Produces:** `index.search(queries: list[str], k: int) -> list[Excerpt(document, topic, title, section, url, text, score)]`.
+**Produces:** `index.search(query: str, k: int) -> list[Excerpt(document, topic, title, section, url, text, score)]`. Só com a pergunta em inglês: juntar a original não encontrava mais e trazia temas errados.
 
 ### Task 4: resposta conferida
 **Files:** Create `src/answer.py`, `tests/test_answer.py`.

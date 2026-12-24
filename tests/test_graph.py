@@ -44,7 +44,7 @@ def test_an_emergency_told_in_two_messages(steps):
 
 
 def test_what_the_app_wrote_never_raises_the_alarm(steps):
-    steps(understood(), lambda queries: [])
+    steps(understood(), lambda query: [])
     history = [{"role": "assistant", "content": "Com dor no peito, ligue 112."}]
     assert ask("Obrigado, e o joelho?", history).outcome == "unknown"
 
@@ -75,22 +75,22 @@ def test_pregnancy_missed_by_the_ai_is_still_noticed(steps, question, search):
 
 
 def test_nothing_found_means_i_dont_know_without_asking_the_ai(steps):
-    steps(understood(), lambda queries: [])
+    steps(understood(), lambda query: [])
     reply = ask("Tenho um sinal na pele")
     assert (reply.outcome, reply.text) == ("unknown", texts.message("unknown", "pt"))
 
 
 def test_found_but_not_useful_means_i_dont_know(steps):
-    steps(understood(), lambda queries: [EXCERPT], lambda *args: None)
+    steps(understood(), lambda query: [EXCERPT], lambda *args: None)
     assert ask().outcome == "unknown"
 
 
-def test_a_question_is_searched_in_both_languages_and_answered(steps):
+def test_a_question_is_searched_in_english_and_answered(steps):
     searched = []
-    steps(understood(), lambda queries: searched.extend(queries) or [EXCERPT], lambda *args: "Aplique gelo.")
+    steps(understood(), lambda query: searched.append(query) or [EXCERPT], lambda *args: "Aplique gelo.")
     reply = ask()
     assert (reply.outcome, reply.text) == ("answered", "Aplique gelo.")
-    assert searched == ["My knee hurts", "Dói-me o joelho"]
+    assert searched == ["My knee hurts"]
     assert get_patient_history("ana")[0][1:] == ("Dói-me o joelho", "Aplique gelo.")
 
 

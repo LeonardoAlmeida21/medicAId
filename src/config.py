@@ -27,8 +27,8 @@ MODELS = {
 # has its own scale. Not measured yet for Gemini: there, only the AI decides what is useful.
 MIN_SCORE = {"bge-m3": 0.5, "gemini-embedding-2": 0.0}
 
-# A topic this close to the best one is probably a second symptom, so its warning signs are shown
-# too. Measured with bge-m3: second symptoms up to 0.09 away, unrelated topics mostly beyond 0.10.
+# The warning signs shown come from the best topic and from any other this close to it, which may be
+# a second symptom. Measured with bge-m3: second symptoms were up to 0.09 away.
 TOPIC_MARGIN = 0.10
 
 
