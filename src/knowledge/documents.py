@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from src import config
 from src.errors import AppError
 
 
@@ -91,3 +92,20 @@ def seek_help(document: Document) -> str:
                 joined.append(block)
         passages += [p for p in joined if SEEK_HELP.search(p) and not ONLY_CHILDREN.search(p)]
     return "\n\n".join(passages)
+
+
+@dataclass(frozen=True)
+class HelpPassage:
+    title: str
+    url: str
+    text: str
+
+
+def help_passages(topics: set[str]) -> list[HelpPassage]:
+    """When to get help, from every document of these topics, even those the search did not find."""
+    documents = [read_document(path) for path in sorted(config.KNOWLEDGE_DIR.glob("*.md"))]
+    return [
+        HelpPassage(document.title, document.url, text)
+        for document in documents
+        if document.topic in topics and (text := seek_help(document))
+    ]

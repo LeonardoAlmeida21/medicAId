@@ -5,7 +5,7 @@ from src.history import get_patient_history
 from src.knowledge.index import Excerpt
 from src.understand import Understanding
 
-EXCERPT = Excerpt("knee", "knee", "Knee", "Knee", "https://medlineplus.gov/knee.html", "Use ice.", "", 0.8)
+EXCERPT = Excerpt("knee", "knee", "Knee", "Knee", "https://medlineplus.gov/knee.html", "Use ice.", 0.8)
 
 
 def never(*args):

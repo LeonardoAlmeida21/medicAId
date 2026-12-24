@@ -11,6 +11,7 @@ import yaml
 from src import texts
 from src.config import MEDICINES_FILE
 from src.glossary import meanings
+from src.knowledge.documents import help_passages
 from src.knowledge.index import Excerpt
 from src.models import ask_json
 from src.safety import plain
@@ -62,10 +63,12 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
         return None
 
     code = texts.language_code(understood.language)
-    signs = _join(f"{e.title}: {e.seek_help}" for e in chosen if e.seek_help)
+    passages = help_passages({e.topic for e in chosen})
+    signs = _join(f"{p.title}: {p.text}" for p in passages)
+    source = _join(e.text for e in chosen)
     message = (
         f"QUESTION: {question}\nIn English: {understood.search}\n\n"
-        f"EXCERPTS:\n{_join(e.text for e in chosen)}\n\n"
+        f"EXCERPTS:\n{source}\n\n"
         f"WHEN TO GET HELP:\n{signs or '(nothing)'}"
     )
     if code == "pt" and (words := meanings(message, "to_portuguese")):
@@ -75,23 +78,22 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
     for _ in range(2):
         retry = f"\n\nYour previous reply was refused: {' '.join(found)} Write it again." if found else ""
         draft = ask_json(instructions, message + retry)
-        found = problems(draft, chosen)
+        found = problems(draft, f"{source}\n{signs}", bool(signs))
         if not found:
             break
     if found:
-        body, seek_help = _original(chosen, code), signs
+        body, seek_help = _original(source, code), signs
     else:
         body, seek_help = draft["answer"].strip(), draft["seek_help"].strip()
-    return texts.answer_page(body, seek_help, [(e.title, e.url) for e in chosen], code)
+    return texts.answer_page(body, seek_help, [(x.title, x.url) for x in [*chosen, *passages]], code)
 
 
-def problems(draft: dict, excerpts: list[Excerpt]) -> list[str]:
+def problems(draft: dict, source: str, needs_help: bool) -> list[str]:
     """Reasons not to show this draft, written so that the model can correct it."""
     body, seek_help = draft.get("answer"), draft.get("seek_help", "")
     if not isinstance(body, str) or not body.strip() or not isinstance(seek_help, str):
         return ["It was not a JSON object with the texts 'answer' and 'seek_help'."]
 
-    source = _join([e.text for e in excerpts] + [e.seek_help for e in excerpts])
     written = f"{body}\n{seek_help}"
     found = []
     if extra := _numbers(written) - _numbers(source) - {"112"}:
@@ -100,7 +102,7 @@ def problems(draft: dict, excerpts: list[Excerpt]) -> list[str]:
         found.append(f"These medicines are not in the EXCERPTS: {', '.join(sorted(extra))}.")
     if any(re.search(pattern, plain(written)) for pattern in DIAGNOSIS):
         found.append("It suggested a diagnosis. Only say what the symptom can be related to.")
-    if any(e.seek_help for e in excerpts) and not seek_help.strip():
+    if needs_help and not seek_help.strip():
         found.append("'seek_help' was empty, but there is information in WHEN TO GET HELP.")
     return found
 
@@ -151,6 +153,6 @@ def _language_name(language: str) -> str:
     return language
 
 
-def _original(excerpts: list[Excerpt], code: str) -> str:
-    quoted = _join(e.text for e in excerpts).replace("\n", "\n> ")
+def _original(source: str, code: str) -> str:
+    quoted = source.replace("\n", "\n> ")
     return f"{texts.message('original', code)}\n\n> {quoted}"

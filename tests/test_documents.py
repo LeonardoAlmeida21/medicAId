@@ -2,8 +2,17 @@ from dataclasses import replace
 
 import pytest
 
+from src import config
 from src.errors import AppError
-from src.knowledge.documents import Document, read_document, sections, seek_help, write_document
+from src.knowledge.documents import (
+    Document,
+    HelpPassage,
+    help_passages,
+    read_document,
+    sections,
+    seek_help,
+    write_document,
+)
 
 DOCUMENT = Document(
     topic="fever",
@@ -65,3 +74,18 @@ def test_seek_help_collects_what_the_document_says_about_getting_help():
 
 def test_seek_help_is_empty_when_the_document_says_nothing():
     assert seek_help(replace(DOCUMENT, text="Rest helps.")) == ""
+
+
+def test_help_passages_come_from_every_document_of_the_topic(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "KNOWLEDGE_DIR", tmp_path)
+    write_document(replace(DOCUMENT, title="Flu", text="Get help immediately."), tmp_path / "flu.md")
+    write_document(replace(DOCUMENT, text="Rest helps."), tmp_path / "fever.md")
+    write_document(replace(DOCUMENT, topic="knee", text="Call your doctor."), tmp_path / "knee.md")
+    assert help_passages({"fever"}) == [HelpPassage("Flu", DOCUMENT.url, "Get help immediately.")]
+
+
+def test_a_headache_always_comes_with_its_warning_signs():
+    text = " ".join(p.text for p in help_passages({"headache"}))
+    assert "sudden, severe headaches" in text
+    assert "stiff neck" in text
+    assert "supplements" not in text

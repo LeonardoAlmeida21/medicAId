@@ -21,7 +21,6 @@ class Excerpt:
     section: str
     url: str
     text: str
-    seek_help: str  # what the document says about when to get medical help
     score: float
 
 

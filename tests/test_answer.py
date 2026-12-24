@@ -3,8 +3,10 @@ from dataclasses import replace
 
 import pytest
 
+from src import answer as module
 from src import models
 from src.answer import answer, problems
+from src.knowledge.documents import HelpPassage
 from src.knowledge.index import Excerpt
 from src.understand import Understanding
 from tests.conftest import FakeChat
@@ -12,9 +14,14 @@ from tests.conftest import FakeChat
 QUESTION = Understanding("health", "Portuguese", "What helps a sprained knee?")
 SPRAINS = Excerpt(
     "sprains", "knee", "Sprains", "Treatment", "https://medlineplus.gov/sprains.html",
-    "Rest and ice the area for two days. A fever is 102 °F or more.", "Call your provider if it is severe.", 0.8,
+    "Rest and ice the area for two days. A fever is 102 °F or more.", 0.8,
 )
-FEVER = Excerpt("fever", "fever", "Fever", "Fever", "https://medlineplus.gov/fever.html", "Drink water.", "", 0.6)
+FEVER = Excerpt("fever", "fever", "Fever", "Fever", "https://medlineplus.gov/fever.html", "Drink water.", 0.6)
+
+
+@pytest.fixture(autouse=True)
+def help_for_knees(monkeypatch):
+    monkeypatch.setattr(module, "help_passages", lambda topics: [HELP] if "knee" in topics else [])
 
 
 class Script(FakeChat):
@@ -33,16 +40,19 @@ def script(monkeypatch, *replies):
     return chat
 
 
+HELP = HelpPassage("Fractures", "https://medlineplus.gov/fractures.html", "Call your provider if it is severe.")
 CHOSE_1 = {"subject": "knee", "excerpts": {"1": "sprains"}, "useful": [1]}
 GOOD = {"answer": "Descanse e aplique gelo.", "seek_help": "Contacte um médico se for grave."}
 
 
-def test_the_answer_shows_the_text_the_warning_signs_and_only_the_sources_used(monkeypatch):
+def test_the_answer_shows_the_text_the_warning_signs_and_the_sources_of_both(monkeypatch):
     chat = script(monkeypatch, CHOSE_1, GOOD)
     text = answer("O que ajuda?", QUESTION, [SPRAINS, FEVER])
     assert "Descanse e aplique gelo." in text
     assert "Contacte um médico se for grave." in text
     assert "https://medlineplus.gov/sprains.html" in text
+    # The warning signs are those of the whole topic, even from documents that were not found.
+    assert "https://medlineplus.gov/fractures.html" in text
     assert "fever.html" not in text
     assert "808 24 24 24" in text
     assert "Drink water." not in chat.prompts[1]
@@ -68,7 +78,7 @@ def test_no_useful_excerpt_means_i_dont_know(monkeypatch, reply):
     ],
 )
 def test_inventions_are_noticed(invented):
-    assert problems({"answer": invented, "seek_help": "x"}, [SPRAINS])
+    assert problems({"answer": invented, "seek_help": "x"}, SPRAINS.text, True)
 
 
 @pytest.mark.parametrize(
@@ -76,22 +86,20 @@ def test_inventions_are_noticed(invented):
     [
         "Descanse 2 dias.",
         "1. Descanse\n2. Aplique gelo\n3. Eleve",
-        "A febre é de 102 °F (38,9 °C).",
         "Se tem dores fortes, ligue 112.",
     ],
 )
 def test_faithful_answers_are_accepted(faithful):
-    assert problems({"answer": faithful, "seek_help": "x"}, [SPRAINS]) == []
+    assert problems({"answer": faithful, "seek_help": "x"}, SPRAINS.text, True) == []
 
 
 def test_the_same_medicine_under_another_name_is_accepted():
-    excerpt = Excerpt("cold", "cold", "Cold", "Cold", "https://x.org", "Acetaminophen can help.", "", 0.8)
-    assert problems({"answer": "O paracetamol pode ajudar.", "seek_help": ""}, [excerpt]) == []
+    assert problems({"answer": "O paracetamol pode ajudar.", "seek_help": ""}, "Acetaminophen can help.", False) == []
 
 
 def test_forgotten_warning_signs_are_noticed():
-    assert problems({"answer": "Descanse.", "seek_help": ""}, [SPRAINS])
-    assert problems({"answer": "Beba água.", "seek_help": ""}, [FEVER]) == []
+    assert problems({"answer": "Descanse.", "seek_help": ""}, SPRAINS.text, True)
+    assert problems({"answer": "Beba água.", "seek_help": ""}, FEVER.text, False) == []
 
 
 def test_an_invention_is_corrected_on_the_second_try(monkeypatch):
@@ -111,6 +119,12 @@ def test_after_two_bad_tries_the_original_text_is_shown(monkeypatch, bad):
     assert "paracetamol" not in text
 
 
+def test_temperatures_are_also_given_in_celsius(monkeypatch):
+    chat = script(monkeypatch, CHOSE_1, {**GOOD, "answer": "Febre a partir de 38,9 °C."})
+    assert "38,9 °C" in answer("O que ajuda?", QUESTION, [SPRAINS])
+    assert "102 °F (38.9 °C)" in chat.prompts[1]
+
+
 def test_other_excerpts_of_a_chosen_document_are_used_too(monkeypatch):
     more = replace(SPRAINS, section="Prevention", text="Warm up before sports.")
     chat = script(monkeypatch, CHOSE_1, GOOD)
@@ -125,13 +139,14 @@ def test_numbers_written_as_text_are_understood(monkeypatch):
 
 
 def test_portuguese_answers_get_the_right_words_for_the_warning_signs(monkeypatch):
-    signs = replace(SPRAINS, seek_help="Get medical help right away if you have a Stiff Neck.")
+    stiff = replace(HELP, text="Get medical help right away if you have a Stiff Neck.")
+    monkeypatch.setattr(module, "help_passages", lambda topics: [stiff])
     chat = script(monkeypatch, CHOSE_1, GOOD)
-    answer("O que ajuda?", QUESTION, [signs])
+    answer("O que ajuda?", QUESTION, [SPRAINS])
     assert "stiff neck: pescoço rijo" in chat.prompts[1]
     assert "shortness of breath" not in chat.prompts[1]
     chat = script(monkeypatch, CHOSE_1, GOOD)
-    answer("What helps?", replace(QUESTION, language="English"), [signs])
+    answer("What helps?", replace(QUESTION, language="English"), [SPRAINS])
     assert "pescoço" not in chat.prompts[1]
 
 

@@ -11,7 +11,7 @@ TEXTS = ["obvious deformity of the leg", "apply an ice pack", "morning stiffness
 def origin(name):
     return {
         "document": name, "topic": "knee", "title": name.title(), "section": name.title(),
-        "url": f"https://example.org/{name}", "seek_help": "Call your provider.",
+        "url": f"https://example.org/{name}",
     }
 
 
@@ -30,7 +30,6 @@ def test_finds_the_text_that_matches_and_where_it_came_from():
     [found] = index.search(["can I apply an ice pack"])
     assert found.text == "apply an ice pack"
     assert (found.title, found.url) == ("Sprains", "https://example.org/sprains")
-    assert found.seek_help == "Call your provider."
 
 
 def test_texts_below_the_threshold_are_left_out():
