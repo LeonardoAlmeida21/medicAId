@@ -185,8 +185,8 @@ pergunta fora da base recebe "não sei".
 - **"Constipação" era traduzida por *constipation*.** Um glossário resolve estes casos.
 - **Cada resposta é conferida**: medicamentos, números ou diagnósticos que não estão nos
   documentos obrigam a repetir. À segunda falha mostra-se o texto original.
-- **Os avisos de quando procurar ajuda** vêm de todos os documentos do tema, porque os
-  excertos escolhidos podem não os ter.
+- **Os avisos de quando procurar ajuda** vêm de todos os documentos do tema principal, porque
+  os excertos escolhidos podem não os ter. Outro tema só entra se estiver muito próximo.
 
 **Por resolver na fase 4:**
 - Nada foi medido com o Gemini. O limiar dele está a zero em `src/config.py`.

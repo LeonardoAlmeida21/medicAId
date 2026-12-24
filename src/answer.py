@@ -9,7 +9,7 @@ from functools import lru_cache
 import yaml
 
 from src import texts
-from src.config import MEDICINES_FILE
+from src.config import MEDICINES_FILE, TOPIC_MARGIN
 from src.glossary import meanings
 from src.knowledge.documents import help_passages
 from src.knowledge.index import Excerpt
@@ -63,7 +63,8 @@ def answer(question: str, understood: Understanding, excerpts: list[Excerpt]) ->
         return None
 
     code = texts.language_code(understood.language)
-    passages = help_passages({e.topic for e in chosen})
+    best = max(e.score for e in chosen)
+    passages = help_passages({e.topic for e in chosen if e.score >= best - TOPIC_MARGIN})
     signs = _join(f"{p.title}: {p.text}" for p in passages)
     source = _join(e.text for e in chosen)
     message = (

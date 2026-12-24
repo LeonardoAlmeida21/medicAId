@@ -133,6 +133,15 @@ def test_other_excerpts_of_a_chosen_document_are_used_too(monkeypatch):
     assert "Drink water." not in chat.prompts[1]
 
 
+@pytest.mark.parametrize("score, topics", [(0.72, {"knee", "fever"}), (0.6, {"knee"})])
+def test_warning_signs_come_from_the_main_topics_only(monkeypatch, score, topics):
+    asked = []
+    monkeypatch.setattr(module, "help_passages", lambda topics: asked.append(topics) or [HELP])
+    script(monkeypatch, {"useful": [1, 2]}, GOOD)
+    answer("O que ajuda?", QUESTION, [SPRAINS, replace(FEVER, score=score)])
+    assert asked == [topics]
+
+
 def test_numbers_written_as_text_are_understood(monkeypatch):
     script(monkeypatch, {"useful": ["1"]}, GOOD)
     assert "Descanse" in answer("O que ajuda?", QUESTION, [SPRAINS])

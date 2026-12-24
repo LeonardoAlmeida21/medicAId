@@ -27,6 +27,10 @@ MODELS = {
 # has its own scale. Not measured yet for Gemini: there, only the AI decides what is useful.
 MIN_SCORE = {"bge-m3": 0.5, "gemini-embedding-2": 0.0}
 
+# A topic this close to the best one is probably a second symptom, so its warning signs are shown
+# too. Measured with bge-m3: second symptoms up to 0.09 away, unrelated topics mostly beyond 0.10.
+TOPIC_MARGIN = 0.10
+
 
 @dataclass(frozen=True)
 class Settings:
