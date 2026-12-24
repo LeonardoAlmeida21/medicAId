@@ -1,104 +1,110 @@
+import sqlite3
+
 import streamlit as st
-import os
-from dotenv import load_dotenv
-from src.graph import app as workflow_app
-from src.tools.db_manager import get_patient_history
 
-load_dotenv()
+from src import history, texts
+from src.config import load_settings
+from src.errors import AppError, user_message
+from src.graph import reply_to
 
-st.set_page_config(
-    page_title="medicAId - AI Triage",
-    page_icon="🩺",
-    layout="wide"
-)
+# Emergencies stand out from normal answers. A person in crisis gets a calmer box.
+BOXES = {"medical": st.error, "poisoning": st.error, "suicide": st.warning}
+
+ui = texts.interface(st.context.locale)
+state = st.session_state
 
 
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "loaded_user_id" not in st.session_state:
-    st.session_state.loaded_user_id = None
+def start_chat(chat_id: str = "") -> None:
+    """Open a saved conversation, or a new one. Its name is in the address, to survive a refresh."""
+    saved = history.load(chat_id)
+    state.chat_id = chat_id if saved else history.new_id()
+    state.messages = []
+    for question, outcome, answer in saved:
+        state.messages.append({"role": "user", "content": question})
+        state.messages.append({"role": "assistant", "content": answer, "outcome": outcome})
+    st.query_params["chat"] = state.chat_id
 
+
+def delete_history() -> None:
+    try:
+        history.delete_all()
+    except (sqlite3.Error, OSError):
+        state.deleted = False
+        return
+    state.deleted = True
+    start_chat()
+
+
+def ask(question: str = "") -> None:
+    state.prompt = question or state.typed
+
+
+def show(message: dict) -> None:
+    with st.chat_message(message["role"]):
+        BOXES.get(message.get("outcome"), st.markdown)(message["content"])
+
+
+st.set_page_config(page_title="medicAId", page_icon="🩺")
+
+if "chat_id" not in state:
+    start_chat(st.query_params.get("chat", ""))
+
+try:
+    provider, problem = load_settings().provider, None
+except AppError as exc:
+    provider, problem = None, str(exc)
 
 with st.sidebar:
-    st.title("🏥 medicAId Control")
-
-    # Patient Login Simulation
-    st.subheader("Patient Identification")
-    user_id = st.text_input("Enter Patient ID:", value="guest_user")
-
-    # Persistent Memory: auto-load history when user_id changes 
-    if user_id != st.session_state.loaded_user_id:
-        db_history = get_patient_history(user_id, limit=10)
-        if db_history:
-            # DB returns newest-first; reverse for chronological order
-            loaded_messages = []
-            for _timestamp, query, response in reversed(db_history):
-                loaded_messages.append({"role": "user", "content": query})
-                loaded_messages.append({"role": "assistant", "content": response})
-            st.session_state.messages = loaded_messages
+    st.button(ui["new_chat"], on_click=start_chat, icon=":material/add:", width="stretch")
+    with st.popover(ui["delete"], icon=":material/delete:", width="stretch"):
+        st.markdown(ui["delete_question"])
+        st.button(ui["delete_confirm"], on_click=delete_history, type="primary")
+    if "deleted" in state:
+        if state.pop("deleted"):
+            st.success(ui["deleted"])
         else:
-            st.session_state.messages = []
-        st.session_state.loaded_user_id = user_id
+            st.error(ui["not_deleted"])
 
-    st.divider()
+    st.subheader(ui["privacy_title"])
+    if provider:
+        st.markdown(ui[provider])
+    st.markdown(ui["privacy"])
+    st.subheader(ui["topics_title"])
+    st.markdown(ui["topics"])
 
-    st.subheader("Clinical History")
-    if st.button("Load Past Interactions"):
-        history = get_patient_history(user_id, limit=5)
-        if not history:
-            st.info("No records found for this ID.")
-        else:
-            for row in history:
-                # row = (timestamp, query, response)
-                with st.expander(f"{row[0]} - {row[1][:20]}..."):
-                    st.markdown(f"**Q:** {row[1]}")
-                    st.markdown(f"**A:** {row[2]}")
+st.title("🩺 medicAId")
+st.markdown(ui["intro"])
+if problem:
+    st.warning(problem)
 
-    st.divider()
+prompt = state.pop("prompt", None)
+if state.messages or prompt:
+    st.chat_input(ui["ask"], key="typed", on_submit=ask)
+else:
+    does, does_not = st.columns(2, border=True)
+    does.markdown(ui["does"])
+    does_not.markdown(ui["does_not"])
+    st.caption(ui["demo"])
+    if provider:
+        st.caption(ui[provider])
+    # Inside a container the box is not fixed to the bottom, where it would make small screens
+    # open scrolled down, past the emergency number.
+    st.container().chat_input(ui["ask"], key="typed", on_submit=ask)
+    st.markdown(ui["try"])
+    for example in ui["examples"]:
+        st.button(example, on_click=ask, args=[example])
 
-    if st.button("Clear Current Chat", type="primary"):
-        st.session_state.messages = []
-        st.rerun()
+for message in state.messages:
+    show(message)
 
-    st.markdown("---")
-    st.caption(f"System v1.0 | Connected as: **{user_id}**")
-
-
-
-st.title("medicAId 🩺")
-st.markdown(f"""
-    **AI-Powered Orthopedic Triage System** *Hello, **{user_id}**. Describe your symptoms below.*
-""")
-
-for message in st.session_state.messages:
-    with st.chat_message(message["role"]):
-        st.markdown(message["content"])
-
-if prompt := st.chat_input("How can I help you today?"):
-
-    with st.chat_message("user"):
-        st.markdown(prompt)
-    st.session_state.messages.append({"role": "user", "content": prompt})
-
-    with st.chat_message("assistant"):
-        try:
-            inputs = {
-                "user_query": prompt,
-                "user_id": user_id,
-                "chat_history": st.session_state.messages,
-            }
-
-            # Streaming Response
-            # stream_mode="messages" yields (AIMessageChunk, metadata) tuples.
-            # We filter to specialist/fallback nodes to skip router JSON chunks.
-            def response_stream():
-                for chunk, metadata in workflow_app.stream(inputs, stream_mode="messages"):
-                    node = metadata.get("langgraph_node", "")
-                    if node in ("specialist", "fallback") and hasattr(chunk, "content") and chunk.content:
-                        yield chunk.content
-
-            response_text = st.write_stream(response_stream())
-            st.session_state.messages.append({"role": "assistant", "content": response_text})
-
-        except Exception as e:
-            st.error(f"System Error: {str(e)}")
+if prompt:
+    earlier = list(state.messages)
+    state.messages.append({"role": "user", "content": prompt})
+    show(state.messages[-1])
+    try:
+        with st.spinner(ui["searching"]):
+            reply = reply_to(prompt, state.chat_id, earlier)
+        state.messages.append({"role": "assistant", "content": reply.text, "outcome": reply.outcome})
+        show(state.messages[-1])
+    except Exception as exc:
+        st.error(f"{user_message(exc, ui['code'])}\n\n{ui['urgent']}")

@@ -1,0 +1,54 @@
+# Words that the AI tends to translate wrongly. When one appears, the AI is told what it means.
+
+# In the question. Written in lower case and without accents.
+to_english:
+  constipacao: common cold (NOT constipation)
+  constipacoes: common colds (NOT constipation)
+  constipado: having a common cold (NOT constipated)
+  constipada: having a common cold (NOT constipated)
+  prisao de ventre: constipation
+  enfartado: too full after eating, indigestion (NOT a heart attack and NOT short of breath)
+  enfartada: too full after eating, indigestion (NOT a heart attack and NOT short of breath)
+  enxaqueca: migraine
+  azia: heartburn
+  ma disposicao: feeling sick to the stomach
+  enjoo: nausea
+  artrose: osteoarthritis
+  entorse: sprain
+  gripe: flu
+  rijo: stiff
+
+# In the documents, for answers in Portuguese. Written in lower case.
+to_portuguese:
+  health care provider: profissional de saúde
+  healthcare provider: profissional de saúde
+  health care professional: profissional de saúde
+  common cold: constipação
+  back pain: dor nas costas
+  headache: dor de cabeça
+  stiff neck: pescoço rijo
+  blow to your head: pancada na cabeça
+  loss of consciousness: perda dos sentidos
+  fainting: desmaio
+  shortness of breath: falta de ar
+  chest pain: dor no peito
+  jaw: maxilar
+  heart attack: ataque cardíaco
+  rapid heartbeat: coração acelerado
+  drowsiness: sonolência
+  numbness: dormência
+  slurred speech: fala arrastada
+  seizures: convulsões
+  swelling: inchaço
+  sprain: entorse
+  strain: distensão muscular
+  fracture: fratura
+  stools: fezes
+  black and tarry: pretas, como alcatrão
+  pus: pus
+  dark urine: urina escura
+  lack of urination: não urinar
+  heartburn: azia
+  sore throat: dor de garganta
+  salty broths: caldos salgados
+  lozenges: pastilhas para a garganta

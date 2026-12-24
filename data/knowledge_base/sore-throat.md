@@ -1,0 +1,22 @@
+---
+topic: sore-throat
+title: Sore Throat
+source: MedlinePlus, National Library of Medicine
+url: https://medlineplus.gov/sorethroat.html
+license: Public domain (US government work)
+language: en
+retrieved_on: '2026-12-23'
+reviewed_by: ''
+---
+
+Your throat is a tube that carries food to your esophagus and air to your windpipe and larynx (also called the voice box). The technical name for the throat is pharynx.
+
+You can have a sore throat for many reasons. Often, colds and flu cause sore throats. Other causes can include:
+
+- Allergies
+- Mononucleosis
+- Smoking
+- Strep throat
+- Tonsillitis
+
+Treatment depends on the cause. Sucking on lozenges, drinking lots of liquids, and gargling may ease the pain. Over-the-counter pain relievers can also help, but children should not take aspirin.

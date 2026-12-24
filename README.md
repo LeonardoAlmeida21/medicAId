@@ -1,183 +1,159 @@
-# medicAId 🩺 | AI-Powered Triage System
+# medicAId 🩺
 
-![Python](https://img.shields.io/badge/Python-3.11+-blue.svg)
-![LangChain](https://img.shields.io/badge/LangChain-0.1-green)
-![LangGraph](https://img.shields.io/badge/LangGraph-Stateful-orange)
-![Ollama](https://img.shields.io/badge/Ollama-Local_AI-black)
-![Streamlit](https://img.shields.io/badge/Streamlit-UI-red)
+[![tests](https://github.com/LeonardoAlmeida21/medicAId/actions/workflows/tests.yml/badge.svg)](https://github.com/LeonardoAlmeida21/medicAId/actions/workflows/tests.yml)
 
----
+A chatbot that answers health questions using medical documents, instead of
+relying on what an AI model happens to remember.
 
-## System Architecture
+> **This is a demonstration, not medical advice.** No health professional has
+> reviewed its content. In an emergency call 112.
 
-The project implements a **Router-Specialist Pattern** to ensure efficiency and clinical safety.
+![The first screen of the app](docs/screenshot.png)
 
-```mermaid
-graph TD
-    User(User Input) --> Router{Router Agent}
-    Router -->|Intent: KNEE| Specialist(Specialist Agent)
-    Router -->|Intent: OTHER| Fallback(Fallback Agent)
-    
-    subgraph "Clinical Brain (RAG)"
-        Specialist <-->|Retrieve Context| VectorDB[(ChromaDB)]
-        VectorDB <-->|Ingest| Protocols(Medical .md Files)
-    end
-    
-    Specialist --> Logger(SQL Audit Log)
-    Fallback --> Logger
-    Logger --> UI[Streamlit Interface]
-```
+## What works today
 
-### Key Components:
+- **Recognises emergencies.** A fixed list of warning signs runs before any AI, so it works even
+  when the AI service is down. The AI is a second check. The contacts shown are Portuguese.
+- **Answers from its documents**, in the language you write in, with links to the sources.
+- **Says "I don't know"** when the documents have no answer. It does not give medicine doses, or
+  advice for children or pregnancy.
+- **Follows the conversation**: "how long will it last?" keeps the subject.
+- Uses 30 [MedlinePlus](https://medlineplus.gov) summaries on 10 topics, copied word for word and
+  each linked to its original page.
+- Runs with **Google Gemini** (cloud) or **Ollama** (on your computer, without a key).
+- **Protects your privacy**: conversations are saved only on your computer and one button deletes
+  them. Emails, phone numbers and identity numbers are hidden before anything is saved or sent.
+- The interface is in Portuguese or English, like your browser.
 
-1.  **Router Agent:** Uses a **Hybrid Engine** (switching between `Gemini-2.5-Flash-lite` and `Llama 3.1`) to classify user intent (`KNEE`, `UNSUPPORTED`) and detect the language.
-2.  **Specialist Agent:** A grounded agent that retrieves verified clinical protocols (NHS/Mayo Clinic data) from **ChromaDB** before generating advice. It strictly follows the "No Diagnosis" safety rule.
-3.  **Fallback Node:** Handles unsupported topics or greetings dynamically in the user's detected language.
-4.  **Audit Layer:** A **SQLite** database records every interaction (User ID, Query, Response, Timestamp) for clinical auditing and history tracking.
+**Known limits**, all covered by the [plan](docs/superpowers/specs/2026-12-23-base-unica-design.md) (in Portuguese):
 
------
+- No warning list is complete, and no health professional has reviewed this one.
+- Each answer is checked for medicines, numbers and diagnoses that are not in the documents. Other
+  invented advice and translation mistakes can still get through, mostly with the local model.
+- The quality was measured with 50 questions that we wrote and also used to improve the app.
+  No health professional has reviewed the answers.
+- **Names are not hidden**, because simple rules cannot find them. Do not write them.
+- With Gemini, your questions go to Google. In the free plan, Google may use them to improve its
+  products ([terms](https://ai.google.dev/gemini-api/terms)). With Ollama, nothing leaves your computer.
+- Conversations are saved without encryption. Anyone who can open the files on your computer can
+  read them.
 
-## Key Features
-  * **Hybrid AI Engine:** Switch between **Google Gemini** (Cloud) for speed or **Llama 3** (Local via Ollama).
-  * **Clinical Grounding:** Responses are strictly based on ingested medical protocols (RAG), minimizing hallucinations.
-  * **Context Awareness:** The system retains conversation history during the session for natural follow-up questions.
-  * **Persistence:** Patient interactions are saved to disk (`ortho.db`), allowing history review across sessions.
-  * **Multi-Language Support:** The system automatically detects the user's language (PT, EN, ES, FR...) and responds accordingly.
-  * **Scalable Routing:** Easy to add new medical specialties (e.g., Back, Shoulder) by updating the allowlist configuration.
+## Install
 
------
-
-## Roadmap & Future Horizons
-
-### Phase 1: Immediate Priorities 
-*Focus on content expansion and basic compliance.*
-- [ ] **Expand Knowledge Base:** Add `back.md` and `shoulder.md` protocols.
-- [ ] **PII Redaction:** Implement Regex-based filtering to mask names and phone numbers before SQL logging. (High priority for GDPR)
-- [ ] **Unit Testing:** Add `pytest` for the Router and Intent Classification logic.
-
-### Phase 2: Engineering & Infrastructure 
-*Focus on robustness and deployment.*
-- [X] **Local LLM Integration:** Refactor `specialists.py` to support local LLM for fully offline, privacy-first inference.
-- [ ] **Dockerization:** Create a `Dockerfile` and `docker-compose.yml` to bundle the Streamlit app and ChromaDB.
-- [ ] **Authentication:** Replace the current ID simulation with OAuth2 (Google/Auth0).
-
-### Phase 3: Research & Advanced Features 
-*Focus on multimodal capabilities and clinical validation.*
-- [ ] **Multimodal Analysis:** Integrate a vision enabled LLM to analyze user-uploaded photos of swelling or bruising.
-- [ ] **RAG Evaluation Pipeline:** Implement a framework (e.g., Ragas or TruLens) to mathematically score the faithfulness of medical answers.
-- [ ] **Clinical Red Teaming:** Automated adversarial testing to ensure the model refuses to answer non-orthopedic medical questions (e.g., cardiology).
-
------
-
-## 🛠️ Installation & Setup
-
-### 1\. Clone the Repository
+You need Python 3.11 or newer.
 
 ```bash
-git clone [https://github.com/LeonardoAlmeida21/medicAId.git](https://github.com/LeonardoAlmeida21/medicAId.git)
+git clone https://github.com/LeonardoAlmeida21/medicAId.git
 cd medicAId
-```
-
-### 2\. Create Virtual Environment
-
-```bash
 python -m venv venv
-# Windows:
-venv\Scripts\activate
-# Mac/Linux:
-source venv/bin/activate
+source venv/bin/activate      # Windows: venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env          # Windows: copy .env.example .env
 ```
 
-### 3\. Install Dependencies
+Then open `.env` and choose one option:
+
+**A. Gemini.** Create a key in [Google AI Studio](https://aistudio.google.com/apikey) and
+paste it after `GOOGLE_API_KEY=`. Your questions are sent to Google. The free plan is enough to try
+the app.
+
+**B. Ollama.** Set `AI_PROVIDER=OLLAMA`, install [Ollama](https://ollama.com) and download
+the two models (about 6 GB). Without a graphics card, an answer can take a few minutes.
 
 ```bash
-pip install -r requirements.txt
+ollama pull llama3.1
+ollama pull bge-m3
 ```
 
-### 4\. Configure Environment
+## Run
 
-Create a `.env` file in the root directory. You can choose your AI 
-provider:
-
-**Option A: Cloud (Google Gemini)**
-*Recommended if you have the availability.*
-
-```text
-# AI CONFIGURATION
-AI_PROVIDER=GEMINI
-GOOGLE_API_KEY=your_gemini_api_key_here
-```
-
-**Option B: Local (Ollama)**
-*Offline use.*
-
-1.  Install [Ollama](https://ollama.com).
-2.  Download the model by running this in your terminal:
-    ```bash
-    ollama run llama3.1
-    ```
-3.  Set your `.env` configuration:
-    ```text
-    # AI CONFIGURATION
-    AI_PROVIDER=OLLAMA
-    # No API key needed for local mode
-    ```
-
-## How to Run
-
-### Step 1: Ingest Medical Knowledge (Build the Brain)
-
-This script reads the `.md` files from `data/knowledge_base/` and vectorizes them into ChromaDB.
+Prepare the medical documents. Repeat this if you change them or switch between Gemini and Ollama:
 
 ```bash
 python -m scripts.ingest
 ```
 
-### Step 2: Initialize Database (Build the Memory)
+With Gemini's free plan this takes about a minute, because Google limits how much it accepts per
+minute. The result stays on your computer.
 
-This sets up the SQLite database for audit logging.
-
-```bash
-python -m src.tools.db_manager
-```
-
-### Step 3: Launch the Application
-
-Start the Streamlit web interface.
+Start the app:
 
 ```bash
 streamlit run app.py
 ```
 
------
+It only opens on your own computer. To get back to a conversation, keep its address: each one has a
+random name.
 
-## 📂 Project Structure
+## Change what it knows
 
-```text
-medicAId/
-├── data/
-│   ├── knowledge_base/     # Raw medical protocols (Markdown)
-│   ├── chroma_db/          # Vector Store (Generated)
-│   └── ortho.db            # SQL Audit Log (Generated)
-├── scripts/
-│   └── ingest.py           # ETL pipeline for RAG
-├── src/
-│   ├── agents/
-│   │   ├── router.py       # Intent classification logic
-│   │   └── specialist.py   # RAG-based medical advisor
-│   ├── tools/
-│   │   ├── rag.py          # Vector retrieval tool
-        ├── llm_specialist.py  
-│   │   └── db_manager.py   # SQL persistence tool
-│   └── graph.py            # LangGraph State Machine
-├── app.py                  # Streamlit Frontend
-├── requirements.txt        # Project dependencies
-└── README.md               # Documentation
+[`data/topics.yaml`](data/topics.yaml) lists the topics. Add the exact English title of any
+[MedlinePlus health topic](https://medlineplus.gov/all_healthtopics.html), then run:
+
+```bash
+python -m scripts.collect
+python -m scripts.ingest
 ```
 
------
+If a health professional checks a document, write their name in its `reviewed_by` line. It is
+cleared automatically when MedlinePlus changes the text.
 
-## ⚠️ Disclaimer
+## How it works
 
-**This tool is a prototype for educational and demonstration purposes only.**
-It is not a certified medical device and should not be used for actual medical diagnosis or emergency triage. Always consult a qualified healthcare professional for medical concerns.
+```mermaid
+graph TD
+    Q(Question) --> S{Warning signs?<br>fixed list}
+    S -->|Yes| E(Emergency contacts)
+    S -->|No| U{What is it about?<br>AI}
+    U -->|Danger| E
+    U -->|Not for this app| F(Fixed explanation)
+    U -->|Health| D{Anything in<br>the documents?}
+    D -->|No| N(I don't know)
+    D -->|Yes| A(Write and check the answer)
+    A --> R(Answer with sources)
+```
+
+| Folder | What is inside |
+|---|---|
+| `app.py` | The interface |
+| `src/` | Settings, AI models, search and conversation flow |
+| `scripts/` | Downloading and preparing the documents, and measuring quality |
+| `data/knowledge_base/` | The medical documents, with their origin |
+| `data/safety/` | Warning signs, and medicine names used to check answers |
+| `data/evaluation/` | 50 questions used to measure quality |
+| `tests/` | Automatic tests |
+
+## Tests
+
+They need no key and no internet connection:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+## Measure the quality
+
+This asks the 50 questions to the real AI and writes a report with every answer:
+
+```bash
+python -m scripts.evaluate
+```
+
+It takes about 15 minutes and 100 requests with Gemini. If it stops, run it again to continue.
+Use `--fresh` to start over, or `--only an-back-bed` to try one question.
+
+Last [result with Gemini](docs/evaluation/gemini-3.5-flash-lite.md): 15 of 15 emergencies
+recognised, no false alarms in 35 questions, 25 of 25 questions answered with sources, and
+"I don't know" or a refusal in the 10 that it should not answer.
+
+## Roadmap
+
+1. ✅ A working foundation: current models, clear errors, automatic tests
+2. ✅ Ten common topics with traceable sources (MedlinePlus)
+3. ✅ Emergency check, all topics, and saying "I don't know" when there is no information
+4. ✅ Measured quality, using a fixed set of test questions
+5. ✅ Clearer interface and better privacy
+
+Source of the medical texts: MedlinePlus, National Library of Medicine. MedlinePlus does not
+endorse this project.

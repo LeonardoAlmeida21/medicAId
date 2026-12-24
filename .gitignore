@@ -6,26 +6,41 @@
 # Files in root
 !app.py
 !requirements.txt
+!requirements-dev.txt
+!pytest.ini
+!CLAUDE.md
+!.env.example
 !README.md
 !.gitignore
+!.streamlit/
+!.streamlit/config.toml
 
 # SRC Folder (Source Code)
 !src/
 !src/**
 
-# Utils Folder (shows how I built the knowledge base)
-
-!utils/
-!utils/**
-
 # SCRIPTS Folder (Ingestion)
 !scripts/
 !scripts/**
+
+# Tests, documentation and GitHub automation
+!tests/
+!tests/**
+!docs/
+!docs/**
+!.github/
+!.github/**
 
 # DATA Folder (Only Markdown files, no databases)
 !data/
 !data/knowledge_base/
 !data/knowledge_base/*.md
+!data/topics.yaml
+!data/glossary-pt.yaml
+!data/safety/
+!data/safety/*.yaml
+!data/evaluation/
+!data/evaluation/*.yaml
 
 # 3. FINAL SECURITY (Re-ignore junk that might be inside allowed folders)
 # Even if you unblocked the src/ folder, we don't want __pycache__ inside it.

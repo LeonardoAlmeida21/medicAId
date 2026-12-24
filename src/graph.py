@@ -1,117 +1,99 @@
-import logging
-from typing import TypedDict, Annotated, Union
-from langgraph.graph import StateGraph, END
-from langchain_core.prompts import ChatPromptTemplate
-from langchain_core.output_parsers import StrOutputParser
-from src.agents.router import route_query
-from src.agents.specialists import generate_diagnosis
-from src.tools.db_manager import log_interaction
-from src.tools.llm_factory import get_llm
+"""The order of the steps. Any step can end the conversation with a fixed message.
 
-logger = logging.getLogger(__name__)
+warning signs -> understand -> search -> answer
+"""
+from dataclasses import dataclass
+from typing import TypedDict
+
+from langgraph.graph import END, StateGraph
+
+from src import history as conversations
+from src import texts
+from src.answer import answer
+from src.knowledge.index import Excerpt, search
+from src.privacy import hide_personal
+from src.safety import check, out_of_scope
+from src.understand import DANGERS, Understanding, understand
+
+EARLIER_QUESTIONS = 3  # an emergency may be told over several messages
 
 
-supported_intends = ["KNEE"]
+@dataclass(frozen=True)
+class Reply:
+    text: str
+    outcome: str  # "answered", or the name of the fixed message shown
 
-fallback_llm = get_llm(temperature=0.3, json_mode=False)
 
-class AgentState(TypedDict):
-    user_id : str #user id 
-    user_query : str  #user input
-    chat_history: list 
-    classification: str # knee, unsupported, greeting 
-    language: str # english for example 
-    final_response: str #output shown in UI
+class State(TypedDict, total=False):
+    question: str
+    history: list[dict]
+    understood: Understanding
+    excerpts: list[Excerpt]
+    reply: Reply
 
-#Define nodes
 
-def router_node(state: AgentState):
-    
-    result = route_query(state['user_query'])
-    logger.debug(f"Router result: {result}")
+def _fixed(kind: str, language: str) -> dict:
+    return {"reply": Reply(texts.message(kind, language), kind)}
 
-    #update router with its findings
-    return{
-        "classification": result["classification"],
-        "language": result["language"]
-    }
 
-def specialist_node(state: AgentState):
-    chat_history = state.get("chat_history", [])
-    response = generate_diagnosis(state["user_query"], state["language"], chat_history=chat_history)
-    user_id = state.get("user_id", "guest")
-    log_interaction(user_id, state["user_query"], state["classification"], response)
-    return {"final_response": response}
+def safety_step(state: State):
+    """Runs before any AI, so it works even when the AI service is down."""
+    earlier = [m["content"] for m in state["history"] if m["role"] == "user"][-EARLIER_QUESTIONS:]
+    alert = check(state["question"], earlier)
+    return _fixed(alert.kind, alert.language) if alert else {}
 
-def fallback_node(state: AgentState):
 
-    lang = state.get("language", "EN")  #in case of a bug dictionary gets this values
-    intent = state.get("classification", "unsupported")
+def understand_step(state: State):
+    understood = understand(state["question"], state["history"])
+    language = texts.language_code(understood.language)
+    if understood.kind in DANGERS:
+        return _fixed(DANGERS[understood.kind], language)
+    # The list only knows Portuguese and English. The English version covers other languages.
+    if alert := check(understood.search):
+        return _fixed(alert.kind, language)
+    if kind := out_of_scope(state["question"]) or out_of_scope(understood.search):
+        return _fixed(kind, language)
+    if understood.kind != "health":
+        return _fixed(understood.kind, language)
+    return {"understood": understood}
 
-    system_prompt = """
-    You are the polite customer service layer of 'medicAId'.
-    Your job is to generate a short, friendly message in the target language.
-    
-    RULES:
-    1. Language: Answer strictly in {language}.
-    2. Tone: Professional and helpful.
-    
-    SCENARIOS:
-    - If Intent is 'GREETING': Say hello, identify yourself as medicAId, and ask about knee symptoms.
-    - If Intent is 'UNSUPPORTED' or 'BACK': Apologize, say you currently only specialize in Knee issues, and suggest seeing a doctor for other problems.
+
+def search_step(state: State):
+    understood = state["understood"]
+    excerpts = search(understood.search)
+    return {"excerpts": excerpts} if excerpts else _fixed("unknown", texts.language_code(understood.language))
+
+
+def answer_step(state: State):
+    understood = state["understood"]
+    text = answer(state["question"], understood, state["excerpts"])
+    return {"reply": Reply(text, "answered")} if text else _fixed("unknown", texts.language_code(understood.language))
+
+
+def _next(step: str):
+    return lambda state: END if "reply" in state else step
+
+
+workflow = StateGraph(State)
+workflow.add_node("safety", safety_step)
+workflow.add_node("understand", understand_step)
+workflow.add_node("search", search_step)
+workflow.add_node("answer", answer_step)
+workflow.set_entry_point("safety")
+workflow.add_conditional_edges("safety", _next("understand"), ["understand", END])
+workflow.add_conditional_edges("understand", _next("search"), ["search", END])
+workflow.add_conditional_edges("search", _next("answer"), ["answer", END])
+workflow.add_edge("answer", END)
+app = workflow.compile()
+
+
+def reply_to(question: str, chat_id: str, history: list[dict]) -> Reply:
+    """Answer the question. 'history' is the conversation before it.
+
+    Contacts and identity numbers are hidden first: they are neither sent to the AI nor saved.
     """
-
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", system_prompt),
-        ("human", "Intent: {intent}. Generate the message."),
-    ])
-    
-    chain = prompt | fallback_llm | StrOutputParser()
-    
-    # Generate the message
-    msg = chain.invoke({"intent": intent, "language": lang})
-
-    user_id = state.get("user_id", "guest")
-    log_interaction(user_id, state['user_query'], intent, msg)
-            
-    return {"final_response": msg}
-
-workflow = StateGraph(AgentState)
-
-workflow.add_node("router", router_node)
-workflow.add_node("fallback", fallback_node)
-workflow.add_node("specialist", specialist_node)
-
-workflow.set_entry_point("router")
-
-def decide_next_step(state:AgentState):
-    intent = state["classification"]
-
-    if intent in supported_intends:
-        return "specialist"
-    return "fallback"
-
-workflow.add_conditional_edges(
-    "router",
-    decide_next_step,
-    {"specialist": "specialist",
-     "fallback": "fallback"
-     }
-)
-
-workflow.add_edge("specialist", END)
-workflow.add_edge("fallback", END)
-
-app=workflow.compile()
-
-#TEST
-if __name__ == "__main__":
-    # Test 1: Supported (Knee)
-    print(f"\nSimulation 1: 'My knee hurts'")
-    answer1 = app.invoke({"user_query": "My knee hurts"})
-    print(f"Answer: {answer1.get("final_response")}")
-
-    # Test 2: Unsupported
-    print(f"\nSimulation 3: 'Hello'")
-    answer2 = app.invoke({"user_query": "Hello"})
-    print(f"Answer: {answer2.get("final_response")}")
+    question = hide_personal(question)
+    history = [{**m, "content": hide_personal(m["content"])} for m in history]
+    reply = app.invoke({"question": question, "history": history})["reply"]
+    conversations.save(chat_id, question, reply.outcome, reply.text)
+    return reply

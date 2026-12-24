@@ -1,0 +1,44 @@
+# What the chatbot knows about. Each topic lists the MedlinePlus health topics it
+# uses, with their exact English titles: https://medlineplus.gov/all_healthtopics.html
+# After changing this file run: python -m scripts.collect && python -m scripts.ingest
+
+knee:
+  - Knee Injuries and Disorders
+  - Sprains and Strains
+  - Fractures
+  - Dislocations
+  - Osteoarthritis
+back:
+  - Back Pain
+  - Sciatica
+  - Herniated Disk
+shoulder:
+  - Shoulder Injuries and Disorders
+  - Rotator Cuff Injuries
+  - Dislocated Shoulder
+headache:
+  - Headache
+  - Migraine
+  - Concussion
+fever:
+  - Fever
+  - Flu
+common-cold:
+  - Common Cold
+sore-throat:
+  - Sore Throat
+  - Tonsillitis
+  - Streptococcal Infections
+cough:
+  - Cough
+  - Acute Bronchitis
+  - Pneumonia
+diarrhea-and-vomiting:
+  - Diarrhea
+  - Nausea and Vomiting
+  - Gastroenteritis
+  - Dehydration
+indigestion:
+  - Indigestion
+  - Heartburn
+  - GERD

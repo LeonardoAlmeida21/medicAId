@@ -1,0 +1,13 @@
+[server]
+# Only this computer can open the app. By default Streamlit also opens it to the local network.
+address = "localhost"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+primaryColor = "#0f766e"
+
+[client]
+# Hides the "Deploy" button, which would put the app on the internet.
+toolbarMode = "minimal"
