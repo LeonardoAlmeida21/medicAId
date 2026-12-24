@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 
 import pytest
+from google.genai.errors import ClientError
 
+from src import models
 from src.errors import AppError
 from src.models import GeminiEmbeddings, get_embeddings, get_llm
 
@@ -70,3 +72,48 @@ def test_gemini_is_asked_for_json_and_does_not_insist_when_the_quota_ends(monkey
     assert get_llm().response_mime_type is None
     # Every retry counts against the free quota.
     assert get_llm().max_retries == 2
+
+
+def quota_error(period):
+    return ClientError(429, {"error": {"message": "quota", "details": [{"quotaId": f"EmbedContentRequests{period}"}]}})
+
+
+class LimitedGoogle(FakeGoogle):
+    """Refuses the calls whose number is in 'refused'."""
+
+    def __init__(self, refused, period="PerMinute"):
+        super().__init__()
+        self.refused, self.period = refused, period
+
+    def embed_content(self, **kwargs):
+        result = super().embed_content(**kwargs)
+        if len(self.calls) in self.refused:
+            raise quota_error(self.period)
+        return result
+
+
+@pytest.fixture
+def naps(monkeypatch):
+    naps = []
+    monkeypatch.setattr(models.time, "sleep", naps.append)
+    return naps
+
+
+def test_preparing_documents_waits_when_the_free_limit_per_minute_ends(naps):
+    google = LimitedGoogle(refused={2})
+    vectors = GeminiEmbeddings(google, "gemini-embedding-2").embed_documents([str(n) for n in range(116)])
+    assert len(vectors) == 116
+    assert len(naps) == 1 and naps[0] >= 60
+
+
+@pytest.mark.parametrize("google", [LimitedGoogle(refused={1}, period="PerDay"), LimitedGoogle(refused=set(range(99)))])
+def test_waiting_is_not_forever(naps, google):
+    with pytest.raises(ClientError):
+        GeminiEmbeddings(google, "gemini-embedding-2").embed_documents(["rest"])
+    assert len(naps) <= 3
+
+
+def test_a_question_never_waits_for_the_limit(naps):
+    with pytest.raises(ClientError):
+        GeminiEmbeddings(LimitedGoogle(refused={1}), "gemini-embedding-2").embed_query("knee")
+    assert naps == []

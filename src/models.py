@@ -1,8 +1,10 @@
 """Creates the AI models. Nothing is created until one of these functions is called."""
 import logging
+import time
 
 from google import genai
 from google.genai import types
+from google.genai.errors import APIError
 from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import JsonOutputParser
@@ -58,7 +60,9 @@ class GeminiEmbeddings:
     accept: it expects the task to be written in the text instead.
     """
 
-    BATCH_SIZE = 100  # most texts Google accepts in one request
+    BATCH_SIZE = 100  # most texts Google accepts in one request, and per minute in the free plan
+    WAIT_SECONDS = 65
+    MOST_WAITS = 3
 
     def __init__(self, client, model: str):
         self.client = client
@@ -71,8 +75,20 @@ class GeminiEmbeddings:
         labelled = [f"title: none | text: {text}" for text in texts]
         vectors = []
         for start in range(0, len(labelled), self.BATCH_SIZE):
-            vectors += self._embed(labelled[start : start + self.BATCH_SIZE])
+            vectors += self._embed_patiently(labelled[start : start + self.BATCH_SIZE])
         return vectors
+
+    def _embed_patiently(self, texts: list[str]) -> list[list[float]]:
+        """Wait when the limit per minute ends. Only for documents: a person would not wait."""
+        for _ in range(self.MOST_WAITS):
+            try:
+                return self._embed(texts)
+            except APIError as exc:
+                if exc.code != 429 or "PerDay" in str(exc.details):
+                    raise
+                logger.warning("Google's limit per minute was reached. Continuing in %s seconds...", self.WAIT_SECONDS)
+                time.sleep(self.WAIT_SECONDS)
+        return self._embed(texts)
 
     def _embed(self, texts: list[str]) -> list[list[float]]:
         # One Content per text: otherwise the texts can be merged into a single vector.
